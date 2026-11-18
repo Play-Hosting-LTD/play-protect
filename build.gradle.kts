@@ -1,0 +1,33 @@
+plugins {
+    id("java-library")
+    id("io.freefair.lombok") version "9.8.3" apply false
+    id("com.gradleup.shadow") version "9.6.1" apply false
+    id("xyz.jpenilla.run-paper") version "3.1.0" apply false
+}
+
+subprojects {
+    apply(plugin = "java-library")
+    apply(plugin = "io.freefair.lombok")
+
+    group = "hosting.play"
+    version = "1.0.0"
+
+    repositories {
+        mavenCentral()
+        maven("https://repo.papermc.io/repository/maven-public/")
+        maven("https://repo.opencollab.dev/main/")
+    }
+
+    dependencies {
+        "compileOnly"("org.checkerframework:checker-qual:4.4.0")
+    }
+
+    extensions.configure<JavaPluginExtension> {
+        toolchain.languageVersion.set(JavaLanguageVersion.of(21))
+    }
+
+    tasks.withType<JavaCompile>().configureEach {
+        options.encoding = "UTF-8"
+        options.release.set(21)
+    }
+}
