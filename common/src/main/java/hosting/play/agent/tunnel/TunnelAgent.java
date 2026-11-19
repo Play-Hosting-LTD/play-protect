@@ -5,6 +5,7 @@ import hosting.play.agent.api.Pop;
 import hosting.play.agent.api.SunClient;
 import hosting.play.agent.api.SunException;
 import hosting.play.agent.api.Ticket;
+import hosting.play.agent.api.TunnelInfo;
 import hosting.play.agent.platform.AgentPlatform;
 import hosting.play.agent.protocol.Frame;
 import hosting.play.agent.protocol.FrameType;
@@ -57,6 +58,7 @@ public final class TunnelAgent {
     private volatile @Nullable Status reportedStatus;
     private @Nullable ScheduledFuture<?> poll;
 
+    private final CompletableFuture<TunnelInfo> ready = new CompletableFuture<>();
     private final Map<String, PopConnection> connections = new ConcurrentHashMap<>();
 
     private final EventLoop loop;
@@ -88,6 +90,8 @@ public final class TunnelAgent {
      * Disconnects from every PoP and releases all resources, the agent cannot be started again afterwards
      */
     public void shutdown() {
+        this.ready.cancel(false);
+
         this.loop.submit(() -> {
             this.running = false;
             this.cancelPoll();
@@ -98,6 +102,15 @@ public final class TunnelAgent {
             .awaitUninterruptibly(SHUTDOWN_TIMEOUT.toMillis() * 2);
 
         this.sun.close();
+    }
+
+    /**
+     * Completes with the tunnel once the first PoP accepts the agent, or exceptionally on the first error before that,
+     * the agent itself keeps retrying until it is shut down
+     * @return a future completing with the tunnel players can join through
+     */
+    public CompletableFuture<TunnelInfo> ready() {
+        return this.ready.copy();
     }
 
     /**
@@ -158,10 +171,25 @@ public final class TunnelAgent {
             this.running = false;
             this.failure = reason;
             this.logger.error(reason);
+            this.ready.completeExceptionally(new IllegalStateException(reason));
 
             this.cancelPoll();
             this.closeAll();
         });
+    }
+
+    /**
+     * Logs a failure the agent recovers from by retrying, failing {@link #ready()} if the tunnel was never ready
+     * @param reason the reason shown to the user
+     */
+    void retrying(String reason) {
+        this.logger.warn(reason);
+        this.ready.completeExceptionally(new IllegalStateException(reason));
+    }
+
+    void connected() {
+        final @Nullable AgentDetails current = this.details;
+        if (current != null) this.ready.complete(current.tunnel());
     }
 
     void drop(PopConnection connection) {
@@ -184,7 +212,7 @@ public final class TunnelAgent {
             if (!this.running) return;
 
             if (error != null) {
-                this.logger.warn("Failed to create a tunnel: {}", SunException.unwrap(error).getMessage());
+                this.retrying("Failed to create a tunnel: " + SunException.unwrap(error).getMessage());
                 this.schedule(this::authenticate, RETRY_INTERVAL);
                 return;
             }
@@ -222,7 +250,7 @@ public final class TunnelAgent {
             case SunException.UNAUTHORIZED -> this.fail(TOKEN_INVALID);
             case SunException.SUSPENDED -> this.fail(TUNNEL_SUSPENDED);
             default -> {
-                this.logger.warn("Failed to reach sun: {}", SunException.unwrap(error).getMessage());
+                this.retrying("Failed to reach sun: " + SunException.unwrap(error).getMessage());
                 this.schedule(this::refresh, RETRY_INTERVAL);
             }
         }

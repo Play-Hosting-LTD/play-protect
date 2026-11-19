@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "hosting.play.agent.modded.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "IntegratedServerMixin",
+    "PauseScreenMixin"
+  ],
+  "mixins": [
+    "ServerConnectionListenerAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

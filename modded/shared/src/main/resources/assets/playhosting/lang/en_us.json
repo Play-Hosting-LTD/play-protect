@@ -1,0 +1,8 @@
+{
+  "playhosting.pause_menu.invite": "Invite friends through play.hosting",
+  "playhosting.tunnel.starting": "Opening your world to friends through play.hosting...",
+  "playhosting.tunnel.ready": "Friends can now join your world at %s",
+  "playhosting.tunnel.copy": "Click to copy",
+  "playhosting.tunnel.failed": "Failed to open your world through play.hosting: %s",
+  "playhosting.tunnel.publish_failed": "Failed to open your world to LAN, so it cannot be shared through play.hosting"
+}

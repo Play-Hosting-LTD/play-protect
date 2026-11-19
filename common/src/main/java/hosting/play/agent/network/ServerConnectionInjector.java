@@ -1,4 +1,4 @@
-package hosting.play.agent.paper.network;
+package hosting.play.agent.network;
 
 import hosting.play.agent.platform.LocalBackend;
 import io.netty.bootstrap.Bootstrap;
@@ -18,11 +18,9 @@ import io.netty.util.concurrent.DefaultThreadFactory;
 import java.lang.reflect.Field;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
-import org.bukkit.Bukkit;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
@@ -47,10 +45,11 @@ public final class ServerConnectionInjector implements LocalBackend, AutoCloseab
     /**
      * Binds a loopback listener that initializes connections with the server's channel initializer, must be called
      * after the server started listening
-     * @throws ReflectiveOperationException if the server's network internals could not be found
+     * @param server the channel the server accepts Java players on
+     * @throws ReflectiveOperationException if the server's channel initializer could not be found
      */
-    public void inject() throws ReflectiveOperationException {
-        final ChannelHandler childHandler = this.childHandler(this.serverChannel());
+    public void inject(Channel server) throws ReflectiveOperationException {
+        final ChannelHandler childHandler = this.childHandler(server);
 
         this.server = new ServerBootstrap()
             .group(this.group)
@@ -121,25 +120,6 @@ public final class ServerConnectionInjector implements LocalBackend, AutoCloseab
         pipeline.forEach(entry -> {
             if (entry.getValue().getClass().getName().equals(PROXY_DECODER_CLASS)) pipeline.remove(entry.getValue());
         });
-    }
-
-    private Channel serverChannel() throws ReflectiveOperationException {
-        final Object craftServer = Bukkit.getServer();
-        final Object minecraftServer = craftServer.getClass().getMethod("getServer").invoke(craftServer);
-        final Object listener = minecraftServer.getClass().getMethod("getConnection").invoke(minecraftServer);
-
-        for (final Field field : listener.getClass().getDeclaredFields()) {
-            if (!List.class.isAssignableFrom(field.getType())) continue;
-
-            field.setAccessible(true);
-
-            final List<?> values = (List<?>) field.get(listener);
-            for (final Object value : List.copyOf(values)) {
-                if (value instanceof ChannelFuture future) return future.channel();
-            }
-        }
-
-        throw new ReflectiveOperationException("failed to find the server channel, is the server listening?");
     }
 
     private ChannelHandler childHandler(Channel server) throws ReflectiveOperationException {

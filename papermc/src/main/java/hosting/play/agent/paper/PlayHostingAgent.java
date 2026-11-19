@@ -1,7 +1,8 @@
 package hosting.play.agent.paper;
 
+import hosting.play.agent.network.ServerConnectionInjector;
 import hosting.play.agent.paper.command.TunnelCommand;
-import hosting.play.agent.paper.network.ServerConnectionInjector;
+import hosting.play.agent.paper.network.PaperServerChannel;
 import hosting.play.agent.tunnel.TunnelAgent;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -46,7 +47,7 @@ public final class PlayHostingAgent extends JavaPlugin {
 
     private void start(ServerConnectionInjector injector, TunnelAgent agent, PaperPlatform platform) {
         try {
-            injector.inject();
+            injector.inject(PaperServerChannel.find());
         } catch (ReflectiveOperationException | RuntimeException error) {
             this.getSLF4JLogger().error("Failed to hook into the server network, the tunnel is disabled", error);
             return;

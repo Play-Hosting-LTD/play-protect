@@ -1,4 +1,4 @@
-package hosting.play.agent.paper.network;
+package hosting.play.agent.network;
 
 import io.netty.channel.socket.nio.NioServerSocketChannel;
 import io.netty.util.internal.SocketUtils;

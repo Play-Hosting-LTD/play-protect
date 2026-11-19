@@ -1,0 +1,23 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "All Rights Reserved"
+
+[[mods]]
+modId = "playhosting"
+version = "${version}"
+displayName = "play.hosting"
+authors = "play.hosting"
+description = '''
+Play Hosting - Third party server tunnel
+'''
+displayURL = "https://play.hosting"
+
+[[dependencies.playhosting]]
+modId = "minecraft"
+type = "required"
+versionRange = "[${minecraft_version},)"
+ordering = "NONE"
+side = "BOTH"
+
+[[mixins]]
+config = "playhosting.mixins.json"

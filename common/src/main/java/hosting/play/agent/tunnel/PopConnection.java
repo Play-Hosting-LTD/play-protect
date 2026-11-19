@@ -131,7 +131,7 @@ final class PopConnection {
                 this.agent.drop(this);
             }
             default -> {
-                this.logger.warn("Failed to request a ticket for PoP {}: {}", this.pop.displayName(), SunException.unwrap(error).getMessage());
+                this.agent.retrying("Failed to request a ticket for PoP " + this.pop.displayName() + ": " + SunException.unwrap(error).getMessage());
                 this.retry();
             }
         }
@@ -147,7 +147,7 @@ final class PopConnection {
         future.addListener((ChannelFuture result) -> {
             if (result.isSuccess()) return;
 
-            this.logger.warn("Failed to connect to PoP {}: {}", this.pop.displayName(), result.cause().getMessage());
+            this.agent.retrying("Failed to connect to PoP " + this.pop.displayName() + ": " + result.cause().getMessage());
             this.closed(channel);
         });
     }
@@ -204,6 +204,7 @@ final class PopConnection {
             target.port()
         );
         this.connectedBefore = true;
+        this.agent.connected();
 
         final @Nullable Status status = this.agent.status();
         if (status != null) channel.writeAndFlush(Frame.json(FrameType.STATUS, status));
