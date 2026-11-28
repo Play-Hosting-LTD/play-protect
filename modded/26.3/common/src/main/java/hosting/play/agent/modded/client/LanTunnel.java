@@ -1,11 +1,12 @@
 package hosting.play.agent.modded.client;
 
-import hosting.play.agent.api.SunException;
-import hosting.play.agent.api.TunnelInfo;
-import hosting.play.agent.modded.tunnel.TunnelSession;
+import hosting.play.agent.modded.tunnel.TunnelController;
+import hosting.play.agent.modded.tunnel.TunnelPhase;
+import hosting.play.agent.modded.tunnel.TunnelStatus;
+import hosting.play.agent.tunnel.AgentState;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.TimeUnit;
 import lombok.Getter;
 import lombok.experimental.Accessors;
 import net.minecraft.ChatFormatting;
@@ -30,14 +31,7 @@ public final class LanTunnel {
 
     private static final String UNKNOWN_REASON = "unknown error";
 
-    private final AtomicReference<@Nullable CompletableFuture<TunnelSession>> session = new AtomicReference<>();
-
-    /**
-     * @return whether a singleplayer world is open and not being shared through a tunnel
-     */
-    public boolean canStart() {
-        return Minecraft.getInstance().hasSingleplayerServer() && this.session.get() == null;
-    }
+    private boolean reconnecting;
 
     /**
      * Opens the singleplayer world to LAN and creates a tunnel to it in the background, must be called on the client
@@ -47,36 +41,30 @@ public final class LanTunnel {
         final Minecraft minecraft = Minecraft.getInstance();
         final @Nullable IntegratedServer server = minecraft.getSingleplayerServer();
         if (server == null) return;
-        if (this.session.get() != null) return;
+        if (TunnelController.instance().status().active()) return;
 
         if (!this.publish(server)) {
             this.notify(Component.translatable("playhosting.tunnel.publish_failed").withStyle(ChatFormatting.RED));
             return;
         }
 
-        final CompletableFuture<TunnelSession> pending = CompletableFuture.supplyAsync(
-            () -> new TunnelSession(new IntegratedLocalServer(server))
+        final @Nullable CompletableFuture<String> pending = TunnelController.instance().start(
+            new IntegratedLocalServer(server),
+            state -> minecraft.execute(() -> this.onStateChange(state))
         );
 
-        if (!this.session.compareAndSet(null, pending)) {
-            this.closeWhenCreated(pending);
-            return;
-        }
+        if (pending == null) return;
 
+        this.reconnecting = false;
         this.notify(Component.translatable("playhosting.tunnel.starting").withStyle(ChatFormatting.GRAY));
-
-        pending.thenCompose(TunnelSession::ready)
-            .whenComplete((tunnel, error) -> minecraft.execute(() -> this.onReady(pending, tunnel, error)));
+        pending.whenComplete((hostname, error) -> minecraft.execute(() -> this.onReady(hostname, error)));
     }
 
     /**
      * Closes the tunnel if one is open or being opened, without blocking the calling thread
      */
     public void stop() {
-        final @Nullable CompletableFuture<TunnelSession> current = this.session.getAndSet(null);
-        if (current == null) return;
-
-        this.closeWhenCreated(current);
+        TunnelController.instance().stop();
     }
 
     private boolean publish(IntegratedServer server) {
@@ -85,23 +73,66 @@ public final class LanTunnel {
         return server.publishServer(MinecraftServer.MultiplayerScope.LAN, HttpUtil.getAvailablePort());
     }
 
-    private void onReady(CompletableFuture<TunnelSession> pending, @Nullable TunnelInfo tunnel, @Nullable Throwable error) {
-        if (this.session.get() != pending) return;
-
-        if (error != null || tunnel == null) {
-            this.stop();
-            this.notify(Component.translatable("playhosting.tunnel.failed", this.reason(error)).withStyle(ChatFormatting.RED));
+    private void onReady(@Nullable String hostname, @Nullable Throwable error) {
+        if (error == null && hostname != null) {
+            this.notify(Component.translatable("playhosting.tunnel.ready", this.hostname(hostname)));
             return;
         }
 
-        this.notify(Component.translatable("playhosting.tunnel.ready", this.hostname(tunnel.hostname())));
+        final @Nullable String failure = this.failure();
+        if (failure == null) return;
+
+        this.notify(Component.translatable("playhosting.tunnel.failed", failure).withStyle(ChatFormatting.RED));
     }
 
-    private String reason(@Nullable Throwable error) {
-        if (error == null) return UNKNOWN_REASON;
+    private void onStateChange(AgentState state) {
+        if (state.failed()) {
+            final @Nullable String failure = this.failure();
+            if (failure != null) this.notify(this.stopped(state, failure).withStyle(ChatFormatting.RED));
+            return;
+        }
 
-        final @Nullable String message = SunException.unwrap(error).getMessage();
-        return Objects.requireNonNullElse(message, UNKNOWN_REASON);
+        if (!TunnelController.instance().status().active()) return;
+
+        if (state == AgentState.RECONNECTING) {
+            CompletableFuture.delayedExecutor(2, TimeUnit.SECONDS, Minecraft.getInstance()).execute(this::announceReconnecting);
+            return;
+        }
+
+        if (state == AgentState.CONNECTED && this.reconnecting) {
+            this.reconnecting = false;
+            this.notify(Component.translatable("playhosting.tunnel.reconnected").withStyle(ChatFormatting.GREEN));
+        }
+    }
+
+    /**
+     * Tells the player the tunnel lost its connection, unless it already reconnected, so brief drops such as a rename
+     * stay silent
+     */
+    private void announceReconnecting() {
+        if (this.reconnecting) return;
+        if (TunnelController.instance().status().phase() != TunnelPhase.RECONNECTING) return;
+
+        this.reconnecting = true;
+        this.notify(Component.translatable("playhosting.tunnel.reconnecting").withStyle(ChatFormatting.YELLOW));
+    }
+
+    /**
+     * @return the reason the last tunnel failed, or null if it was not stopped by a failure
+     */
+    private @Nullable String failure() {
+        final TunnelStatus status = TunnelController.instance().status();
+        if (status.phase() != TunnelPhase.FAILED) return null;
+
+        return Objects.requireNonNullElse(status.failure(), UNKNOWN_REASON);
+    }
+
+    private MutableComponent stopped(AgentState state, String reason) {
+        return switch (state) {
+            case REPLACED -> Component.translatable("playhosting.tunnel.replaced");
+            case SUSPENDED -> Component.translatable("playhosting.tunnel.suspended");
+            default -> Component.translatable("playhosting.tunnel.stopped", reason);
+        };
     }
 
     private MutableComponent hostname(String hostname) {
@@ -118,9 +149,5 @@ public final class LanTunnel {
 
         minecraft.gui.hud.getChat().addClientSystemMessage(message);
         minecraft.getNarrator().saySystemQueued(message);
-    }
-
-    private void closeWhenCreated(CompletableFuture<TunnelSession> session) {
-        session.thenAcceptAsync(TunnelSession::close);
     }
 }

@@ -1,47 +1,42 @@
 package hosting.play.agent.tunnel;
 
-import hosting.play.agent.api.AgentDetails;
-import hosting.play.agent.api.Pop;
+import hosting.play.agent.api.JoinToken;
 import hosting.play.agent.api.SunClient;
 import hosting.play.agent.api.SunException;
-import hosting.play.agent.api.Ticket;
 import hosting.play.agent.api.TunnelInfo;
 import hosting.play.agent.platform.AgentPlatform;
-import hosting.play.agent.protocol.Frame;
-import hosting.play.agent.protocol.FrameType;
-import hosting.play.agent.protocol.Protocol;
-import hosting.play.agent.protocol.message.Status;
 import io.netty.channel.EventLoop;
 import io.netty.channel.EventLoopGroup;
 import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.util.concurrent.DefaultThreadFactory;
-import java.security.GeneralSecurityException;
+import java.net.http.WebSocket;
 import java.time.Duration;
-import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.experimental.Accessors;
 import org.checkerframework.checker.nullness.qual.Nullable;
 import org.slf4j.Logger;
 
 /**
- * The tunnel agent keeps a control connection to every PoP sun assigns to this tunnel, and bridges players to the
- * local server through them
+ * The tunnel agent keeps a single connection to play.hosting central open, and links every player central sends to
+ * the local server
  * @author santio
  */
 @Accessors(fluent = true)
 public final class TunnelAgent {
     static final String TOKEN_INVALID = "The tunnel token is invalid, it may have been rotated. Set a new token in the config, or clear it to create a new tunnel";
+    static final String TOKEN_REJECTED = "play.hosting keeps rejecting the connection token, please try again later";
     static final String TUNNEL_SUSPENDED = "The tunnel is suspended";
+    static final String REPLACED = "Another server connected with the same tunnel token and took over the tunnel, every server needs its own tunnel";
+    static final String HOSTNAME_NOT_ALLOWED = "play.hosting does not allow this tunnel to use its hostname";
 
-    private static final Duration POLL_INTERVAL = Duration.ofMinutes(3);
     private static final Duration RETRY_INTERVAL = Duration.ofSeconds(30);
     private static final Duration SHUTDOWN_TIMEOUT = Duration.ofSeconds(2);
 
@@ -49,19 +44,20 @@ public final class TunnelAgent {
     @Getter private final EventLoopGroup group;
     @Getter private final Logger logger;
 
-    @Getter private volatile @Nullable AgentDetails details;
-    @Getter private volatile @Nullable Status status;
+    @Getter private volatile AgentState state = AgentState.STOPPED;
+    @Getter private volatile @Nullable String hostname;
     @Getter private volatile @Nullable String failure;
-    @Getter private volatile @Nullable PopTrust trust;
+    @Getter private volatile @Nullable Duration latency;
 
     private volatile @Nullable String token;
-    private volatile @Nullable Status reportedStatus;
-    private @Nullable ScheduledFuture<?> poll;
+    private @Nullable ScheduledFuture<?> retry;
+    private @Nullable CentralConnection central;
+    private @Nullable SunConnection socket;
 
-    private final CompletableFuture<TunnelInfo> ready = new CompletableFuture<>();
-    private final Map<String, PopConnection> connections = new ConcurrentHashMap<>();
+    private final CompletableFuture<String> ready = new CompletableFuture<>();
+    private final List<Consumer<AgentState>> listeners = new CopyOnWriteArrayList<>();
 
-    private final EventLoop loop;
+    @Getter(AccessLevel.PACKAGE) private final EventLoop loop;
     private final SunClient sun;
     private boolean running;
 
@@ -80,22 +76,26 @@ public final class TunnelAgent {
      */
     public void start() {
         this.loop.execute(() -> {
+            if (this.running) return;
+
             this.running = true;
             this.failure = null;
+            this.transition(AgentState.CONNECTING);
             this.authenticate();
         });
     }
 
     /**
-     * Disconnects from every PoP and releases all resources, the agent cannot be started again afterwards
+     * Disconnects from play.hosting and releases all resources, the agent cannot be started again afterwards
      */
     public void shutdown() {
         this.ready.cancel(false);
 
         this.loop.submit(() -> {
             this.running = false;
-            this.cancelPoll();
-            this.closeAll();
+            this.listeners.clear();
+            this.transition(AgentState.STOPPED);
+            this.stopTasks();
         }).awaitUninterruptibly(SHUTDOWN_TIMEOUT.toMillis());
 
         this.group.shutdownGracefully(0, SHUTDOWN_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS)
@@ -105,77 +105,86 @@ public final class TunnelAgent {
     }
 
     /**
-     * Completes with the tunnel once the first PoP accepts the agent, or exceptionally on the first error before that,
+     * Completes with the hostname once central accepts the agent, or exceptionally on the first error before that,
      * the agent itself keeps retrying until it is shut down
-     * @return a future completing with the tunnel players can join through
+     * @return a future completing with the hostname players can join through
      */
-    public CompletableFuture<TunnelInfo> ready() {
+    public CompletableFuture<String> ready() {
         return this.ready.copy();
     }
 
     /**
-     * Updates the status PoPs answer server list pings with, only sending it on if it changed
-     * @param status the current status of the server
+     * Registers a listener called on the agent's event loop whenever its state changes, must not block
+     * @param listener the listener to call with the new state
      */
-    public void updateStatus(Status status) {
-        final @Nullable Status previous = this.reportedStatus;
-        if (status.equals(previous)) return;
-
-        if (previous == null || previous.bedrock().state() != status.bedrock().state()) {
-            this.logBedrock(status.bedrock());
-        }
-
-        final Status fitted = this.fit(status);
-        this.reportedStatus = status;
-        this.status = fitted;
-
-        this.connections.values().forEach(connection -> connection.sendStatus(fitted));
-    }
-
-    private void logBedrock(Status.Bedrock bedrock) {
-        switch (bedrock.state()) {
-            case READY -> this.logger.info("Bedrock players can join through port {}", bedrock.port());
-            case STARTING -> this.logger.info("Waiting for {} to start its Bedrock listener", bedrock.software());
-            case DISABLED -> this.logger.warn("{} is installed but not enabled, Bedrock players cannot join", bedrock.software());
-            case MISSING -> this.logger.info("Geyser is not installed, Bedrock players cannot join");
-        }
-    }
-
-    private Status fit(Status status) {
-        final int size = Frame.json(FrameType.STATUS, status).payload().length;
-        if (size <= Protocol.MAX_JSON_PAYLOAD || status.favicon() == null) return status;
-
-        this.logger.warn("The server icon is too large to send to play.hosting, players will see the default icon");
-        return new Status(status.online(), status.max(), status.motd(), status.description(), status.version(), null, status.bedrock());
+    public void onStateChange(Consumer<AgentState> listener) {
+        this.listeners.add(listener);
     }
 
     /**
-     * @return a snapshot of every PoP the agent is assigned to, sorted by name
+     * Requests a fresh join token from sun for the next connection to central
+     * @return the issued join token
      */
-    public List<PopSnapshot> pops() {
-        return this.connections.values().stream()
-            .map(connection -> new PopSnapshot(connection.pop().displayName(), connection.connected()))
-            .sorted(Comparator.comparing(PopSnapshot::name))
-            .toList();
-    }
-
-    CompletableFuture<Ticket> ticket(String pop) {
+    CompletableFuture<JoinToken> join() {
         final String current = Objects.requireNonNull(this.token, "agent is not authenticated");
-        return this.sun.ticket(current, pop);
+        return this.sun.join(current);
     }
 
-    void fail(String reason) {
+    /**
+     * Fetches the tunnel the agent is authenticated as
+     * @return the current tunnel
+     */
+    CompletableFuture<TunnelInfo> tunnel() {
+        final String current = Objects.requireNonNull(this.token, "agent is not authenticated");
+        return this.sun.tunnel(current);
+    }
+
+    /**
+     * Opens the agent websocket to sun
+     * @param listener the listener receiving the messages sun sends
+     * @return the opened websocket
+     */
+    CompletableFuture<WebSocket> connectSocket(WebSocket.Listener listener) {
+        final String current = Objects.requireNonNull(this.token, "agent is not authenticated");
+        return this.sun.connect(current, listener);
+    }
+
+    /**
+     * Stops the agent for good after an error it cannot recover from by retrying
+     * @param state the state describing the error
+     * @param reason the reason shown to the user
+     */
+    void fail(AgentState state, String reason) {
         this.loop.execute(() -> {
             if (!this.running) return;
 
             this.running = false;
             this.failure = reason;
             this.logger.error(reason);
+            this.transition(state);
             this.ready.completeExceptionally(new IllegalStateException(reason));
 
-            this.cancelPoll();
-            this.closeAll();
+            this.stopTasks();
         });
+    }
+
+    /**
+     * Stops the agent if sun rejected the tunnel token or the tunnel is suspended
+     * @param error the error a sun request failed with
+     * @return whether the agent was stopped
+     */
+    boolean rejectedBySun(Throwable error) {
+        final int status = Objects.requireNonNullElse(SunException.statusOf(error), 0);
+
+        switch (status) {
+            case SunException.UNAUTHORIZED -> this.fail(AgentState.UNAUTHORIZED, TOKEN_INVALID);
+            case SunException.SUSPENDED -> this.fail(AgentState.SUSPENDED, TUNNEL_SUSPENDED);
+            default -> {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -187,33 +196,90 @@ public final class TunnelAgent {
         this.ready.completeExceptionally(new IllegalStateException(reason));
     }
 
-    void connected() {
-        final @Nullable AgentDetails current = this.details;
-        if (current != null) this.ready.complete(current.tunnel());
+    /**
+     * Called once central accepted a connection
+     * @param hostname the hostname players join with
+     */
+    void connected(String hostname) {
+        if (!this.running) return;
+
+        if (!hostname.equals(this.hostname)) this.logger.info("Players can join at {}", hostname);
+        this.hostname = hostname;
+
+        this.ready.complete(hostname);
+        this.transition(AgentState.CONNECTED);
     }
 
-    void drop(PopConnection connection) {
-        this.connections.remove(connection.pop().id(), connection);
-        connection.close();
+    /**
+     * Called once an accepted connection to central was lost, before reconnecting
+     */
+    void disconnected() {
+        if (this.running) this.transition(AgentState.RECONNECTING);
+    }
+
+    /**
+     * Called whenever central answers a ping sent on an accepted connection
+     * @param latency the round trip time of the ping
+     */
+    void measured(Duration latency) {
+        this.latency = latency;
+    }
+
+    private void transition(AgentState state) {
+        if (this.state == state) return;
+
+        this.state = state;
+        if (state != AgentState.CONNECTED) this.latency = null;
+
+        for (final Consumer<AgentState> listener : this.listeners) {
+            try {
+                listener.accept(state);
+            } catch (RuntimeException error) {
+                this.logger.warn("A tunnel state listener failed", error);
+            }
+        }
     }
 
     private void authenticate() {
         if (!this.running) return;
 
         final @Nullable String stored = this.platform.storage().token();
-        if (stored != null && !stored.isBlank()) {
-            this.token = stored;
-            this.refresh();
+        if (stored == null || stored.isBlank()) {
+            this.logger.info("No tunnel token is configured, creating a new tunnel");
+            this.createTunnel();
             return;
         }
 
-        this.logger.info("No tunnel token is configured, creating a new tunnel");
-        this.sun.createTunnel().whenCompleteAsync((created, error) -> {
+        this.token = stored;
+
+        if (!this.platform.replacesInvalidTunnel()) {
+            this.begin();
+            return;
+        }
+
+        this.sun.tunnel(stored).whenCompleteAsync((tunnel, error) -> {
+            if (!this.running) return;
+
+            final boolean invalid = error != null && Objects.equals(SunException.statusOf(error), SunException.UNAUTHORIZED);
+            if (!invalid) {
+                this.begin();
+                return;
+            }
+
+            this.logger.info("The stored tunnel no longer exists, creating a new tunnel");
+            this.createTunnel();
+        }, this.loop);
+    }
+
+    private void createTunnel() {
+        if (!this.running) return;
+
+        this.sun.createTunnel(this.platform.tunnelTtl()).whenCompleteAsync((created, error) -> {
             if (!this.running) return;
 
             if (error != null) {
                 this.retrying("Failed to create a tunnel: " + SunException.unwrap(error).getMessage());
-                this.schedule(this::authenticate, RETRY_INTERVAL);
+                this.retry = this.loop.schedule(this::createTunnel, RETRY_INTERVAL.toMillis(), TimeUnit.MILLISECONDS);
                 return;
             }
 
@@ -221,120 +287,28 @@ public final class TunnelAgent {
             this.token = created.token();
             this.logger.info("Created tunnel {}", created.id());
 
-            this.refresh();
+            this.begin();
         }, this.loop);
     }
 
-    private void refresh() {
-        this.poll = null;
+    private void begin() {
+        final CentralConnection connection = new CentralConnection(this);
+        final SunConnection socket = new SunConnection(this);
 
-        final @Nullable String current = this.token;
-        if (!this.running || current == null) return;
+        this.central = connection;
+        this.socket = socket;
 
-        this.sun.details(current).whenCompleteAsync((details, error) -> {
-            if (!this.running) return;
-
-            if (error != null) {
-                this.refreshFailed(error);
-                return;
-            }
-
-            this.apply(details);
-            this.schedule(this::refresh, POLL_INTERVAL);
-        }, this.loop);
+        socket.start();
+        connection.start();
     }
 
-    private void refreshFailed(Throwable error) {
-        final int status = Objects.requireNonNullElse(SunException.statusOf(error), 0);
-        switch (status) {
-            case SunException.UNAUTHORIZED -> this.fail(TOKEN_INVALID);
-            case SunException.SUSPENDED -> this.fail(TUNNEL_SUSPENDED);
-            default -> {
-                this.retrying("Failed to reach sun: " + SunException.unwrap(error).getMessage());
-                this.schedule(this::refresh, RETRY_INTERVAL);
-            }
-        }
+    private void stopTasks() {
+        if (this.retry != null) this.retry.cancel(false);
+        if (this.central != null) this.central.close();
+        if (this.socket != null) this.socket.close();
+
+        this.retry = null;
+        this.central = null;
+        this.socket = null;
     }
-
-    private void apply(AgentDetails details) {
-        final @Nullable AgentDetails previous = this.details;
-        this.details = details;
-
-        final String hostname = details.tunnel().hostname();
-        if (previous == null || !previous.tunnel().hostname().equals(hostname)) {
-            this.logger.info("Players can join at {}", hostname);
-        }
-
-        final boolean exposed = details.warningList().contains(AgentDetails.ORIGIN_EXPOSED);
-        final boolean wasExposed = previous != null && previous.warningList().contains(AgentDetails.ORIGIN_EXPOSED);
-        if (exposed && !wasExposed) {
-            this.logger.warn(
-                "Your server is reachable directly from the internet on port {}, players can bypass the tunnel. Consider closing the port in your firewall",
-                this.platform.javaPort()
-            );
-        }
-
-        if (this.loadTrust(details.certificateAuthority())) this.reconcile(details.popList());
-    }
-
-    private boolean loadTrust(@Nullable String authority) {
-        final @Nullable PopTrust current = this.trust;
-        if (current != null && Objects.equals(current.authority(), authority)) return true;
-
-        try {
-            this.trust = PopTrust.create(authority);
-            return true;
-        } catch (GeneralSecurityException error) {
-            this.logger.error("Failed to load the PoP certificate authority: {}", error.getMessage());
-            return current != null;
-        }
-    }
-
-    private void reconcile(List<Pop> pops) {
-        final Map<String, Pop> assigned = new HashMap<>();
-        for (final Pop pop : pops) {
-            assigned.putIfAbsent(pop.id(), pop);
-        }
-
-        for (final PopConnection connection : List.copyOf(this.connections.values())) {
-            if (assigned.containsKey(connection.pop().id())) continue;
-
-            this.logger.info("Disconnecting from PoP {}, it is no longer assigned", connection.pop().displayName());
-            this.drop(connection);
-        }
-
-        for (final Pop pop : assigned.values()) {
-            this.connections.computeIfAbsent(pop.id(), id -> {
-                final PopConnection connection = new PopConnection(this, pop);
-                connection.start();
-                return connection;
-            });
-        }
-    }
-
-    private void schedule(Runnable task, Duration delay) {
-        this.cancelPoll();
-        this.poll = this.loop.schedule(task, delay.toMillis(), TimeUnit.MILLISECONDS);
-    }
-
-    private void cancelPoll() {
-        if (this.poll != null) this.poll.cancel(false);
-        this.poll = null;
-    }
-
-    private void closeAll() {
-        for (final PopConnection connection : this.connections.values()) {
-            connection.close();
-        }
-
-        this.connections.clear();
-    }
-
-    /**
-     * A snapshot of the connection to a single PoP
-     * @param name the name of the PoP
-     * @param connected whether the control connection is established
-     * @author santio
-     */
-    public record PopSnapshot(String name, boolean connected) {}
 }

@@ -6,12 +6,6 @@ author: play.hosting
 website: https://play.hosting
 api-version: '1.21.11'
 folia-supported: true
-dependencies:
-  server:
-    Geyser-Spigot:
-      load: BEFORE
-      required: false
-      join-classpath: true
 permissions:
   playhosting.tunnel:
     description: Allows viewing the play.hosting tunnel status

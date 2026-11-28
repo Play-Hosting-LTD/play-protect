@@ -56,9 +56,6 @@ platforms.forEach { (platform, configurationSuffix) ->
             archiveBaseName.set("playhosting-$platform")
             archiveVersion.set("${project.version}+mc$minecraftVersion")
             archiveClassifier.set("")
-
-            relocate("org.cloudburstmc.netty", "hosting.play.agent.libs.raknet")
-            relocate("net.jodah.expiringmap", "hosting.play.agent.libs.expiringmap")
         }
 
         tasks.named("assemble") {

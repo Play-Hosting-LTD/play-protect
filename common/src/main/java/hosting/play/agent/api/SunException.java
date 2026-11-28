@@ -15,8 +15,6 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 public final class SunException extends RuntimeException {
     public static final int UNAUTHORIZED = 401;
     public static final int SUSPENDED = 403;
-    public static final int NOT_FOUND = 404;
-    public static final int RATE_LIMITED = 429;
 
     private final int status;
 

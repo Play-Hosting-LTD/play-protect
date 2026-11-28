@@ -1,10 +1,9 @@
 package hosting.play.agent.paper.command;
 
-import hosting.play.agent.api.AgentDetails;
+import hosting.play.agent.tunnel.AgentState;
 import hosting.play.agent.tunnel.TunnelAgent;
 import io.papermc.paper.command.brigadier.BasicCommand;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
@@ -14,7 +13,7 @@ import org.bukkit.command.CommandSender;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
- * Shows where players can join and which PoPs the agent is connected to
+ * Shows where players can join and whether the agent is connected to play.hosting
  * @author santio
  */
 @RequiredArgsConstructor
@@ -26,6 +25,7 @@ public final class TunnelCommand implements BasicCommand {
     @Override
     public void execute(CommandSourceStack source, String[] args) {
         final CommandSender sender = source.getSender();
+        final AgentState state = this.agent.state();
 
         final @Nullable String failure = this.agent.failure();
         if (failure != null) {
@@ -33,29 +33,19 @@ public final class TunnelCommand implements BasicCommand {
             return;
         }
 
-        final @Nullable AgentDetails details = this.agent.details();
-        if (details == null) {
+        if (state == AgentState.STOPPED) {
+            sender.sendMessage(Component.text("The tunnel is not running, check the console for errors", NamedTextColor.RED));
+            return;
+        }
+
+        final @Nullable String hostname = this.agent.hostname();
+        if (hostname == null) {
             sender.sendMessage(Component.text("Connecting to play.hosting...", NamedTextColor.GRAY));
             return;
         }
 
-        sender.sendMessage(this.hostname(details.tunnel().hostname()));
-
-        final List<TunnelAgent.PopSnapshot> pops = this.agent.pops();
-        if (pops.isEmpty()) {
-            sender.sendMessage(Component.text("No PoPs are assigned to this tunnel yet", NamedTextColor.GRAY));
-        }
-
-        for (final TunnelAgent.PopSnapshot pop : pops) {
-            sender.sendMessage(this.pop(pop));
-        }
-
-        if (details.warningList().contains(AgentDetails.ORIGIN_EXPOSED)) {
-            sender.sendMessage(Component.text(
-                "Your server port is reachable from the internet, players can bypass the tunnel",
-                NamedTextColor.YELLOW
-            ));
-        }
+        sender.sendMessage(this.hostname(hostname));
+        sender.sendMessage(this.state(state));
     }
 
     @Override
@@ -73,13 +63,13 @@ public final class TunnelCommand implements BasicCommand {
             .append(address);
     }
 
-    private Component pop(TunnelAgent.PopSnapshot pop) {
-        final NamedTextColor color = pop.connected() ? NamedTextColor.GREEN : NamedTextColor.RED;
-        final String state = pop.connected() ? "connected" : "connecting";
+    private Component state(AgentState state) {
+        final boolean connected = state == AgentState.CONNECTED;
+        final NamedTextColor color = connected ? NamedTextColor.GREEN : NamedTextColor.YELLOW;
+        final String description = connected ? "Connected to play.hosting" : "Reconnecting to play.hosting...";
 
         return Component.empty()
             .append(Component.text(" ● ", color))
-            .append(Component.text(pop.name() + " ", NamedTextColor.WHITE))
-            .append(Component.text(state, color));
+            .append(Component.text(description, color));
     }
 }

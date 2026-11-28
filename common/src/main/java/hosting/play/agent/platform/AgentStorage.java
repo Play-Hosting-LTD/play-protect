@@ -23,14 +23,4 @@ public interface AgentStorage {
      * @param token the token to store
      */
     void saveToken(String token);
-
-    /**
-     * @return the local port of the Bedrock server, or 0 to detect it from the platform
-     */
-    int bedrockPort();
-
-    /**
-     * @return whether the Bedrock server expects a PROXY protocol v2 header from the agent
-     */
-    boolean bedrockProxyProtocol();
 }

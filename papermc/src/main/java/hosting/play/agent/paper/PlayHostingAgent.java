@@ -13,8 +13,6 @@ import org.checkerframework.checker.nullness.qual.Nullable;
  * @author santio
  */
 public final class PlayHostingAgent extends JavaPlugin {
-    private static final long STATUS_INTERVAL_TICKS = 40;
-
     private @Nullable ServerConnectionInjector injector;
     private @Nullable TunnelAgent agent;
 
@@ -33,7 +31,7 @@ public final class PlayHostingAgent extends JavaPlugin {
             commands.registrar().register("tunnel", "Shows the status of the play.hosting tunnel", new TunnelCommand(agent));
         });
 
-        this.getServer().getGlobalRegionScheduler().run(this, task -> this.start(injector, agent, platform));
+        this.getServer().getGlobalRegionScheduler().run(this, task -> this.start(injector, agent));
     }
 
     @Override
@@ -45,7 +43,7 @@ public final class PlayHostingAgent extends JavaPlugin {
         this.injector = null;
     }
 
-    private void start(ServerConnectionInjector injector, TunnelAgent agent, PaperPlatform platform) {
+    private void start(ServerConnectionInjector injector, TunnelAgent agent) {
         try {
             injector.inject(PaperServerChannel.find());
         } catch (ReflectiveOperationException | RuntimeException error) {
@@ -53,14 +51,6 @@ public final class PlayHostingAgent extends JavaPlugin {
             return;
         }
 
-        agent.updateStatus(platform.status());
         agent.start();
-
-        this.getServer().getGlobalRegionScheduler().runAtFixedRate(
-            this,
-            task -> agent.updateStatus(platform.status()),
-            STATUS_INTERVAL_TICKS,
-            STATUS_INTERVAL_TICKS
-        );
     }
 }

@@ -5,11 +5,11 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import hosting.play.agent.util.Json;
 import java.net.URI;
-import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
+import java.net.http.WebSocket;
+import java.net.http.WebSocketHandshakeException;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import org.checkerframework.checker.nullness.qual.Nullable;
@@ -37,37 +37,57 @@ public final class SunClient implements AutoCloseable {
 
     /**
      * Creates a new anonymous tunnel, used when the agent has no token yet
+     * @param ttl the hours sun keeps the tunnel once the agent stops using it
      * @return the created tunnel, including its token
      */
-    public CompletableFuture<CreatedTunnel> createTunnel() {
+    public CompletableFuture<CreatedTunnel> createTunnel(int ttl) {
+        final JsonObject body = new JsonObject();
+        body.addProperty("ttl", ttl);
+
         final HttpRequest.Builder request = this.request("/agent", null)
             .header("Content-Type", "application/json")
-            .POST(HttpRequest.BodyPublishers.ofString("{}"));
+            .POST(HttpRequest.BodyPublishers.ofString(Json.gson().toJson(body)));
 
         return this.send(request, CreatedTunnel.class);
     }
 
     /**
-     * Fetches the tunnel and the PoPs this agent should connect to
+     * Fetches the tunnel the token belongs to
      * @param token the tunnel token
-     * @return the details of the agent
+     * @return the tunnel the token belongs to
      */
-    public CompletableFuture<AgentDetails> details(String token) {
-        return this.send(this.request("/agent", token).GET(), AgentDetails.class);
+    public CompletableFuture<TunnelInfo> tunnel(String token) {
+        return this.send(this.request("/agent", token).GET(), TunnelResponse.class)
+            .thenApply(TunnelResponse::tunnel);
     }
 
     /**
-     * Requests a ticket for a new control connection to a PoP
+     * Requests a fresh join token and the address of central, must be called before every connection to central
      * @param token the tunnel token
-     * @param pop the id of the PoP
-     * @return the issued ticket
+     * @return the issued join token
      */
-    public CompletableFuture<Ticket> ticket(String token, String pop) {
-        final String path = "/agent/ticket/" + URLEncoder.encode(pop, StandardCharsets.UTF_8);
-        final HttpRequest.Builder request = this.request(path, token)
+    public CompletableFuture<JoinToken> join(String token) {
+        final HttpRequest.Builder request = this.request("/agent/join", token)
             .POST(HttpRequest.BodyPublishers.noBody());
 
-        return this.send(request, Ticket.class);
+        return this.send(request, JoinToken.class);
+    }
+
+    /**
+     * Opens the agent websocket, sun keeps the tunnel alive for as long as it stays open
+     * @param token the tunnel token
+     * @param listener the listener receiving the messages sun sends
+     * @return the opened websocket, failing with a {@link SunException} if sun refused the connection
+     */
+    public CompletableFuture<WebSocket> connect(String token, WebSocket.Listener listener) {
+        final URI uri = URI.create(this.baseUrl.replaceFirst("^http", "ws") + "/agent/ws");
+
+        return this.http.newWebSocketBuilder()
+            .connectTimeout(CONNECT_TIMEOUT)
+            .header("Authorization", "Bearer " + token)
+            .header("User-Agent", this.userAgent)
+            .buildAsync(uri, listener)
+            .exceptionallyCompose(error -> CompletableFuture.failedFuture(this.refused(error)));
     }
 
     @Override
@@ -107,6 +127,15 @@ public final class SunClient implements AutoCloseable {
         }
     }
 
+    private Throwable refused(Throwable error) {
+        if (!(SunException.unwrap(error) instanceof WebSocketHandshakeException handshake)) return error;
+
+        final HttpResponse<?> response = handshake.getResponse();
+        final String body = response.body() instanceof String text ? text : "";
+
+        return new SunException(response.statusCode(), this.errorMessage(body, response.statusCode()));
+    }
+
     private String errorMessage(String body, int status) {
         try {
             final @Nullable JsonObject object = Json.gson().fromJson(body, JsonObject.class);
@@ -117,4 +146,11 @@ public final class SunClient implements AutoCloseable {
 
         return "sun answered with status " + status;
     }
+
+    /**
+     * The response of {@code GET /agent}
+     * @param tunnel the tunnel the token belongs to
+     * @author santio
+     */
+    private record TunnelResponse(TunnelInfo tunnel) {}
 }

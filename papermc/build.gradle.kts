@@ -6,7 +6,6 @@ plugins {
 dependencies {
     implementation(project(":common"))
     compileOnly("io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT")
-    compileOnly("org.geysermc.geyser:api:2.12.1-SNAPSHOT")
 }
 
 tasks.processResources {
@@ -25,9 +24,6 @@ tasks.jar {
 tasks.shadowJar {
     archiveBaseName.set("playhosting-papermc")
     archiveClassifier.set("")
-
-    relocate("org.cloudburstmc.netty", "hosting.play.agent.libs.raknet")
-    relocate("net.jodah.expiringmap", "hosting.play.agent.libs.expiringmap")
 }
 
 tasks.build {

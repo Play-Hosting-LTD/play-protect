@@ -6,26 +6,26 @@ import lombok.experimental.Accessors;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
- * Error codes a PoP may send before closing a control connection
+ * Error codes the other side of a DSP connection may send before closing it, unknown codes are retried
  * @author santio
  */
 @Getter
 @Accessors(fluent = true)
 @RequiredArgsConstructor
 public enum ErrorCode {
-    INVALID_TICKET("invalid_ticket"),
-    UNKNOWN_TUNNEL("unknown_tunnel"),
-    UNSUPPORTED_VERSION("unsupported_version"),
-    UNAVAILABLE("unavailable"),
-    REPLACED("replaced"),
-    PROTOCOL("protocol"),
+    INVALID_TOKEN("invalid_token", Action.REFRESH),
+    TOKEN_EXPIRED("token_expired", Action.REFRESH),
+    TOKEN_REVOKED("token_revoked", Action.REFRESH),
+    REPLACED("replaced", Action.STOP),
+    HOSTNAME_NOT_ALLOWED("hostname_not_allowed", Action.STOP),
     ;
 
     private final String code;
+    private final Action action;
 
     /**
      * Looks up an error code by its wire value
-     * @param code the code sent by the PoP
+     * @param code the code sent by the other side
      * @return the error code, or null if it is unknown
      */
     public static @Nullable ErrorCode of(@Nullable String code) {
@@ -34,5 +34,14 @@ public enum ErrorCode {
         }
 
         return null;
+    }
+
+    /**
+     * What the agent does after central closes the connection with an error code
+     * @author santio
+     */
+    public enum Action {
+        REFRESH,
+        STOP,
     }
 }

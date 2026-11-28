@@ -2,16 +2,14 @@ package hosting.play.agent.modded.tunnel;
 
 import hosting.play.agent.platform.AgentPlatform;
 import hosting.play.agent.platform.AgentStorage;
-import hosting.play.agent.platform.BedrockTarget;
 import hosting.play.agent.platform.LocalBackend;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.Accessors;
-import org.checkerframework.checker.nullness.qual.Nullable;
 import org.slf4j.Logger;
 
 /**
- * Exposes a server running inside the game to the tunnel agent, Bedrock players are not supported
+ * Exposes a server running inside the game to the tunnel agent
  * @author santio
  */
 @Accessors(fluent = true)
@@ -29,12 +27,12 @@ public final class ModdedPlatform implements AgentPlatform {
     }
 
     @Override
-    public int javaPort() {
-        return this.server.port();
+    public int tunnelTtl() {
+        return 36;
     }
 
     @Override
-    public @Nullable BedrockTarget bedrock() {
-        return null;
+    public boolean replacesInvalidTunnel() {
+        return true;
     }
 }

@@ -1,6 +1,5 @@
 package hosting.play.agent.platform;
 
-import org.checkerframework.checker.nullness.qual.Nullable;
 import org.slf4j.Logger;
 
 /**
@@ -15,11 +14,6 @@ public interface AgentPlatform {
     String software();
 
     /**
-     * @return the port the Java server listens on
-     */
-    int javaPort();
-
-    /**
      * @return the logger the agent should log to
      */
     Logger logger();
@@ -30,13 +24,17 @@ public interface AgentPlatform {
     AgentStorage storage();
 
     /**
+     * @return the hours sun keeps a newly created tunnel once the agent stops using it, at most 72
+     */
+    int tunnelTtl();
+
+    /**
+     * @return whether a stored token sun no longer accepts is replaced with a new tunnel on start, instead of stopping
+     */
+    boolean replacesInvalidTunnel();
+
+    /**
      * @return the backend Java player streams are bridged to
      */
     LocalBackend javaBackend();
-
-    /**
-     * Looks up the local Bedrock server, called for every Bedrock stream since it may start after the agent
-     * @return the Bedrock server, or null if the server does not accept Bedrock players
-     */
-    @Nullable BedrockTarget bedrock();
 }

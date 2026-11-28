@@ -13,7 +13,7 @@ import jdk.net.ExtendedSocketOptions;
 import lombok.experimental.UtilityClass;
 
 /**
- * Creates TCP bootstraps configured for long-lived connections to PoPs
+ * Creates TCP bootstraps configured for long-lived connections to play.hosting
  * @author santio
  */
 @UtilityClass
