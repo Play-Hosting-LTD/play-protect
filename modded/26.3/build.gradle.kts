@@ -34,8 +34,17 @@ platforms.forEach { (platform, configurationSuffix) ->
             common(project(":modded:26.3:common")) { isTransitive = false }
             shadowBundle(project(":modded:26.3:common", "transformProduction$configurationSuffix")) { isTransitive = false }
 
-            common(project(":modded:shared"))
-            shadowBundle(project(":modded:shared"))
+            common(project(":modded:panel"))
+            shadowBundle(project(":modded:panel"))
+
+            for (library in listOf(
+                "gg.essential:elementa:${property("elementa_version")}",
+                "gg.essential:universalcraft-$minecraftVersion-$platform:${property("universalcraft_version")}",
+                "org.jetbrains.kotlin:kotlin-stdlib:${property("kotlin_version")}",
+            )) {
+                "implementation"(library) { isTransitive = false }
+                shadowBundle(library) { isTransitive = false }
+            }
         }
 
         tasks.named<ProcessResources>("processResources") {
@@ -56,6 +65,17 @@ platforms.forEach { (platform, configurationSuffix) ->
             archiveBaseName.set("playhosting-$platform")
             archiveVersion.set("${project.version}+mc$minecraftVersion")
             archiveClassifier.set("")
+
+            duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+            exclude("META-INF/*.kotlin_module", "META-INF/versions/*/module-info.class", "module-info.class")
+            if (platform != "fabric") exclude("fabric.mod.json")
+
+            from(rootProject.file("modded/licenses")) { into("META-INF/licenses/playhosting") }
+
+            val libraries = "hosting.play.agent.libs"
+            relocate("gg.essential.elementa", "$libraries.elementa")
+            relocate("gg.essential.universal", "$libraries.universal")
+            relocate("kotlin", "$libraries.kotlin")
         }
 
         tasks.named("assemble") {

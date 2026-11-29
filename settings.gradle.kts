@@ -9,6 +9,7 @@ pluginManagement {
 
 rootProject.name = "agent"
 
-include("common", "papermc")
-include("modded:shared")
+include("core:protocol", "core:protect", "core:agent")
+include("paper")
+include("modded:core", "modded:ui", "modded:panel")
 include("modded:26.3:common", "modded:26.3:fabric", "modded:26.3:neoforge")

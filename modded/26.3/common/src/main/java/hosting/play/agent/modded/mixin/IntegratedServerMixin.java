@@ -1,7 +1,7 @@
 package hosting.play.agent.modded.mixin;
 
-import hosting.play.agent.modded.client.FlightControl;
-import hosting.play.agent.modded.client.LanTunnel;
+import hosting.play.agent.modded.client.host.FlightControl;
+import hosting.play.agent.modded.client.tunnel.LanTunnel;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.server.players.NameAndId;

@@ -2,9 +2,9 @@ package hosting.play.agent.modded.mixin;
 
 import com.llamalad7.mixinextras.sugar.Local;
 import hosting.play.agent.modded.PlayHostingMod;
-import hosting.play.agent.modded.client.LanTunnel;
-import hosting.play.agent.modded.client.panel.HostPanelScreen;
-import hosting.play.agent.modded.client.panel.IntegratedWorldHost;
+import hosting.play.agent.modded.client.host.IntegratedWorldHost;
+import hosting.play.agent.modded.client.screen.HostPanelScreen;
+import hosting.play.agent.modded.client.tunnel.LanTunnel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.SpriteIconButton;

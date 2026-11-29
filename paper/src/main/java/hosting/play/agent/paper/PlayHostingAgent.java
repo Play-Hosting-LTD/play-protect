@@ -1,0 +1,44 @@
+package hosting.play.agent.paper;
+
+import hosting.play.agent.paper.command.TunnelCommand;
+import hosting.play.agent.paper.network.PaperServerChannel;
+import hosting.play.agent.tunnel.TunnelRuntime;
+import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.checkerframework.checker.nullness.qual.Nullable;
+
+/**
+ * Runs the play.hosting tunnel agent on a Paper server
+ * @author santio
+ */
+public final class PlayHostingAgent extends JavaPlugin {
+    private @Nullable TunnelRuntime runtime;
+
+    @Override
+    public void onEnable() {
+        this.saveDefaultConfig();
+
+        final TunnelRuntime runtime = new TunnelRuntime(new PaperPlatform(this, new PaperStorage(this)));
+        this.runtime = runtime;
+
+        this.getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, commands -> {
+            commands.registrar().register("tunnel", "Shows the status of the play.hosting tunnel", new TunnelCommand(runtime.agent()));
+        });
+
+        this.getServer().getGlobalRegionScheduler().run(this, task -> this.start(runtime));
+    }
+
+    @Override
+    public void onDisable() {
+        if (this.runtime != null) this.runtime.close();
+        this.runtime = null;
+    }
+
+    private void start(TunnelRuntime runtime) {
+        try {
+            runtime.start(PaperServerChannel.find());
+        } catch (ReflectiveOperationException | RuntimeException error) {
+            this.getSLF4JLogger().error("Failed to hook into the server network, the tunnel is disabled", error);
+        }
+    }
+}

@@ -1,0 +1,16 @@
+The play.hosting mod bundles the following libraries, relocated under hosting.play.agent.libs:
+
+Elementa
+  Copyright (c) Essential and contributors
+  Licensed under the GNU Lesser General Public License v3.0, see elementa-LICENSE.txt
+  Source: https://github.com/SparkUniverse/Elementa
+
+UniversalCraft
+  Copyright (c) Essential and contributors
+  Licensed under the GNU Lesser General Public License v3.0, see universalcraft-LICENSE.txt
+  Source: https://github.com/EssentialGG/UniversalCraft
+
+Kotlin Standard Library
+  Copyright JetBrains s.r.o. and Kotlin Programming Language contributors
+  Licensed under the Apache License, Version 2.0
+  Source: https://github.com/JetBrains/kotlin
