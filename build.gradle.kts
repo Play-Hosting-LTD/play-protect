@@ -5,6 +5,7 @@ plugins {
     id("xyz.jpenilla.run-paper") version "3.1.0" apply false
     id("architectury-plugin") version "3.5.170" apply false
     id("dev.architectury.loom-no-remap") version "1.17.493" apply false
+    id("com.modrinth.minotaur") version "2.10.0" apply false
 }
 
 subprojects {

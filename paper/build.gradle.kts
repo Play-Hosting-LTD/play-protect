@@ -1,6 +1,7 @@
 plugins {
     id("com.gradleup.shadow")
     id("xyz.jpenilla.run-paper")
+    id("com.modrinth.minotaur")
 }
 
 dependencies {
@@ -32,4 +33,14 @@ tasks.build {
 
 tasks.runServer {
     minecraftVersion("1.21.11")
+}
+
+modrinth {
+    projectId.set(property("modrinth_project_id") as String)
+    versionNumber.set("${project.version}+paper")
+    versionName.set("Play Protect (Server | v${project.version})")
+    uploadFile.set(tasks.shadowJar)
+    changelog.set(providers.environmentVariable("MODRINTH_CHANGELOG").orElse("No changelog was specified."))
+    gameVersions.add("1.21.11")
+    loaders.addAll("paper", "purpur", "folia")
 }

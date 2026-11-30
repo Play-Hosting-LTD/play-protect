@@ -1,5 +1,6 @@
 import dev.architectury.plugin.ArchitectPluginExtension
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
+import com.modrinth.minotaur.ModrinthExtension
 
 val minecraftVersion = property("minecraft_version") as String
 val platforms = mapOf("fabric" to "Fabric", "neoforge" to "NeoForge")
@@ -22,6 +23,7 @@ subprojects {
 platforms.forEach { (platform, configurationSuffix) ->
     project(platform) {
         apply(plugin = "com.gradleup.shadow")
+        apply(plugin = "com.modrinth.minotaur")
 
         val common = configurations.create("common")
         val shadowBundle = configurations.create("shadowBundle")
@@ -80,6 +82,18 @@ platforms.forEach { (platform, configurationSuffix) ->
 
         tasks.named("assemble") {
             dependsOn("shadowJar")
+        }
+
+        extensions.configure<ModrinthExtension> {
+            projectId.set(property("modrinth_project_id") as String)
+            versionNumber.set("${project.version}+$platform-mc$minecraftVersion")
+            versionName.set("Play Protect ($configurationSuffix $minecraftVersion | v${project.version})")
+            uploadFile.set(tasks.named("shadowJar"))
+            changelog.set(providers.environmentVariable("MODRINTH_CHANGELOG").orElse("No changelog was specified."))
+            gameVersions.add(minecraftVersion)
+            loaders.add(platform)
+            detectLoaders.set(false)
+            if (platform == "fabric") dependencies { required.project("fabric-api") }
         }
     }
 }

@@ -1,0 +1,46 @@
+name: Build
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  release:
+    types: [published]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - run: ./gradlew build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jars
+          path: |
+            paper/build/libs/*.jar
+            modded/26.3/fabric/build/libs/playhosting-*.jar
+            modded/26.3/neoforge/build/libs/playhosting-*.jar
+
+      - name: Publish to Modrinth
+        if: github.event_name == 'release'
+        run: ./gradlew modrinth
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          MODRINTH_CHANGELOG: ${{ github.event.release.body }}
+
+      - name: Attach jars to release
+        if: github.event_name == 'release'
+        run: gh release upload "${{ github.event.release.tag_name }}" paper/build/libs/*.jar modded/26.3/fabric/build/libs/playhosting-*.jar modded/26.3/neoforge/build/libs/playhosting-*.jar
+        env:
+          GH_TOKEN: ${{ github.token }}
