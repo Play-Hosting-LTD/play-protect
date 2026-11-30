@@ -36,7 +36,7 @@ public final class TunnelController {
         final @Nullable String reason = this.failure;
         if (reason == null) return TunnelStatus.OFFLINE;
 
-        return new TunnelStatus(TunnelPhase.FAILED, null, null, null, reason);
+        return new TunnelStatus(TunnelPhase.FAILED, null, null, reason);
     }
 
     /**
@@ -133,15 +133,15 @@ public final class TunnelController {
 
         private TunnelStatus status() {
             final @Nullable TunnelSession created = this.session.getNow(null);
-            if (this.hostname == null || created == null) return new TunnelStatus(TunnelPhase.CONNECTING, null, null, null, null);
+            if (this.hostname == null || created == null) return new TunnelStatus(TunnelPhase.CONNECTING, null, null, null);
 
             final String current = Objects.requireNonNullElse(created.hostname(), this.hostname);
 
             if (created.state() != AgentState.CONNECTED) {
-                return new TunnelStatus(TunnelPhase.RECONNECTING, current, this.connectedAt, null, null);
+                return new TunnelStatus(TunnelPhase.RECONNECTING, current, this.connectedAt, null);
             }
 
-            return new TunnelStatus(TunnelPhase.CONNECTED, current, this.connectedAt, created.latency(), null);
+            return new TunnelStatus(TunnelPhase.CONNECTED, current, this.connectedAt, null);
         }
 
         private void close() {

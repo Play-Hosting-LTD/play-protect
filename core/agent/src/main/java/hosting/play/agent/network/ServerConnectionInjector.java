@@ -46,12 +46,13 @@ public final class ServerConnectionInjector implements LocalBackend, AutoCloseab
      * Binds a loopback listener that initializes connections with the server's channel initializer, must be called
      * after the server started listening
      * @param server the channel the server accepts Java players on
+     * @return the loopback listener tunnelled players are accepted on
      * @throws ReflectiveOperationException if the server's channel initializer could not be found
      */
-    public void inject(Channel server) throws ReflectiveOperationException {
+    public Channel inject(Channel server) throws ReflectiveOperationException {
         final ChannelHandler childHandler = this.childHandler(server);
 
-        this.server = new ServerBootstrap()
+        final Channel listener = new ServerBootstrap()
             .group(this.group)
             .channelFactory(() -> new TunnelServerSocketChannel(this.clients))
             .childOption(ChannelOption.TCP_NODELAY, true)
@@ -64,6 +65,9 @@ public final class ServerConnectionInjector implements LocalBackend, AutoCloseab
             .bind(LOOPBACK)
             .syncUninterruptibly()
             .channel();
+
+        this.server = listener;
+        return listener;
     }
 
     @Override

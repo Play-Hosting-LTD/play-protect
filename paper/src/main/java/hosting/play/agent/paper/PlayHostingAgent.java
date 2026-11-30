@@ -3,6 +3,7 @@ package hosting.play.agent.paper;
 import hosting.play.agent.paper.command.TunnelCommand;
 import hosting.play.agent.paper.network.PaperServerChannel;
 import hosting.play.agent.tunnel.TunnelRuntime;
+import io.netty.channel.ChannelFuture;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.checkerframework.checker.nullness.qual.Nullable;
@@ -13,6 +14,7 @@ import org.checkerframework.checker.nullness.qual.Nullable;
  */
 public final class PlayHostingAgent extends JavaPlugin {
     private @Nullable TunnelRuntime runtime;
+    private @Nullable ChannelFuture listed;
 
     @Override
     public void onEnable() {
@@ -30,15 +32,26 @@ public final class PlayHostingAgent extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (this.listed != null) this.unlist(this.listed);
+        this.listed = null;
+
         if (this.runtime != null) this.runtime.close();
         this.runtime = null;
     }
 
     private void start(TunnelRuntime runtime) {
         try {
-            runtime.start(PaperServerChannel.find());
+            this.listed = PaperServerChannel.register(runtime.start(PaperServerChannel.find()));
         } catch (ReflectiveOperationException | RuntimeException error) {
             this.getSLF4JLogger().error("Failed to hook into the server network, the tunnel is disabled", error);
+        }
+    }
+
+    private void unlist(ChannelFuture listed) {
+        try {
+            PaperServerChannel.unregister(listed);
+        } catch (ReflectiveOperationException | RuntimeException error) {
+            this.getSLF4JLogger().warn("Failed to unhook from the server network", error);
         }
     }
 }

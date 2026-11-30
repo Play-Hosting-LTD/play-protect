@@ -25,10 +25,14 @@ public final class TunnelRuntime implements AutoCloseable {
 
     /**
      * Hooks into the server's network and starts the agent, must be called once the server is listening
+     * @param server the channel the server accepts Java players on
+     * @return the loopback listener tunnelled players are accepted on
      */
-    public void start(Channel server) throws ReflectiveOperationException {
-        this.injector.inject(server);
+    public Channel start(Channel server) throws ReflectiveOperationException {
+        final Channel listener = this.injector.inject(server);
         this.agent.start();
+
+        return listener;
     }
 
     /**

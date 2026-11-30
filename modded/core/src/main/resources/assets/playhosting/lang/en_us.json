@@ -24,7 +24,6 @@
   "playhosting.panel.tunnel.not_shared": "Your world is not shared",
   "playhosting.panel.tunnel.copy": "Copy address",
   "playhosting.panel.tunnel.copied": "Copied!",
-  "playhosting.panel.tunnel.latency": "LATENCY",
   "playhosting.panel.tunnel.uptime": "UPTIME",
   "playhosting.panel.tunnel.start": "Start tunnel",
   "playhosting.panel.tunnel.stop": "Close server",

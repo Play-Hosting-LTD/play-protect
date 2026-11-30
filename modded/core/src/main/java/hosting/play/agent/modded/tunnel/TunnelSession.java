@@ -77,13 +77,6 @@ public final class TunnelSession implements AutoCloseable {
     }
 
     /**
-     * @return the round trip time to play.hosting, or null if it is not connected or has not been measured yet
-     */
-    public @Nullable Duration latency() {
-        return this.agent.latency();
-    }
-
-    /**
      * @return the reason the tunnel stopped, or null if it has not given up
      */
     public @Nullable String failure() {
