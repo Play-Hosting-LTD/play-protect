@@ -4,8 +4,6 @@ on:
   push:
     branches: [master]
   pull_request:
-  release:
-    types: [published]
 
 jobs:
   build:
@@ -15,6 +13,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Detect release
+        id: release
+        if: github.event_name == 'push'
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          title=$(printf '%s\n' "$MESSAGE" | head -n1)
+          if [[ "$title" =~ ^release:\ *v?([0-9A-Za-z.+-]+)$ ]]; then
+            echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+            printf '%s\n' "$MESSAGE" | tail -n +2 | sed '/./,$!d' > notes.md
+          fi
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -22,7 +32,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - run: ./gradlew build
+      - run: ./gradlew build ${{ steps.release.outputs.version && format('-Prelease_version={0}', steps.release.outputs.version) }}
 
       - uses: actions/upload-artifact@v4
         with:
@@ -32,15 +42,19 @@ jobs:
             modded/26.3/fabric/build/libs/playhosting-*.jar
             modded/26.3/neoforge/build/libs/playhosting-*.jar
 
-      - name: Publish to Modrinth
-        if: github.event_name == 'release'
-        run: ./gradlew modrinth
-        env:
-          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
-          MODRINTH_CHANGELOG: ${{ github.event.release.body }}
-
-      - name: Attach jars to release
-        if: github.event_name == 'release'
-        run: gh release upload "${{ github.event.release.tag_name }}" paper/build/libs/*.jar modded/26.3/fabric/build/libs/playhosting-*.jar modded/26.3/neoforge/build/libs/playhosting-*.jar
+      - name: Create GitHub release
+        if: steps.release.outputs.version
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          if [ -s notes.md ]; then notes=(--notes-file notes.md); else notes=(--generate-notes); fi
+          gh release create "v$VERSION" --title "$VERSION" --target "$GITHUB_SHA" "${notes[@]}" \
+            paper/build/libs/*.jar modded/26.3/fabric/build/libs/playhosting-*.jar modded/26.3/neoforge/build/libs/playhosting-*.jar
+          gh release view "v$VERSION" --json body -q .body > notes.md
+
+      - name: Publish to Modrinth
+        if: steps.release.outputs.version
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+        run: MODRINTH_CHANGELOG="$(cat notes.md)" ./gradlew modrinth -Prelease_version=${{ steps.release.outputs.version }}
