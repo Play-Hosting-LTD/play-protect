@@ -5,7 +5,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.Accessors;
 
 /**
- * The colors a message can use, from the play.hosting gold and the ENDESGA 64 palette
+ * The colors a message can use.
  * @author polar
  */
 @Getter

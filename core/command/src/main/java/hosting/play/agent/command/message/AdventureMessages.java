@@ -9,7 +9,7 @@ import net.kyori.adventure.text.format.TextDecoration;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
- * Renders messages as Adventure components, for platforms that ship Adventure
+ * Renders messages as Adventure components
  * @author polar
  */
 @UtilityClass

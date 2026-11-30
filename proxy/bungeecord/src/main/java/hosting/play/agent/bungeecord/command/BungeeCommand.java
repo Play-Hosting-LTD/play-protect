@@ -13,7 +13,7 @@ import net.md_5.bungee.api.plugin.TabExecutor;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
- * Runs a command tree on BungeeCord, which has no Brigadier support for plugins
+ * Runs a command tree on BungeeCord
  * @author polar
  */
 public final class BungeeCommand extends Command implements TabExecutor {

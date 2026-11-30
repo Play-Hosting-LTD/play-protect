@@ -1,7 +1,7 @@
 package hosting.play.agent.command;
 
 /**
- * Sends command output to whoever ran the command, also after the command returned
+ * Sends command output to whoever ran the command after the command is returned.
  * @author polar
  */
 @FunctionalInterface

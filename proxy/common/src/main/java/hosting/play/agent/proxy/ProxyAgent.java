@@ -10,7 +10,7 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 import org.slf4j.Logger;
 
 /**
- * Runs the play.hosting tunnel agent on a proxy, shared by every proxy platform
+ * Runs the play.hosting tunnel agent on a proxy
  * @author polar
  */
 public final class ProxyAgent {

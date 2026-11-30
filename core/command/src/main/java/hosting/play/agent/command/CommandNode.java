@@ -10,7 +10,7 @@ import lombok.experimental.Accessors;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
- * A literal in a command tree, independent of the platform it is registered on
+ * A literal in a command tree
  * @author polar
  */
 @Getter

@@ -3,7 +3,7 @@ package hosting.play.agent.command;
 import hosting.play.agent.command.message.Message;
 
 /**
- * The result of running a command, rendered into the message shown to the sender
+ * The result of running a command
  * @author polar
  */
 public interface CommandOutput {
