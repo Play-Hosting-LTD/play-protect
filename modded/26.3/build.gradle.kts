@@ -1,6 +1,11 @@
 import dev.architectury.plugin.ArchitectPluginExtension
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 import com.modrinth.minotaur.ModrinthExtension
+import com.modrinth.minotaur.TaskModrinthUpload
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
 
 val minecraftVersion = property("minecraft_version") as String
 val platforms = mapOf("fabric" to "Fabric", "neoforge" to "NeoForge")
@@ -94,6 +99,21 @@ platforms.forEach { (platform, configurationSuffix) ->
             loaders.add(platform)
             detectLoaders.set(false)
             if (platform == "fabric") dependencies { required.project("fabric-api") }
+        }
+
+        tasks.named<TaskModrinthUpload>("modrinth") {
+            val token = project.the<ModrinthExtension>().token
+            doLast {
+                val request = HttpRequest.newBuilder(URI.create("https://api.modrinth.com/v3/version/${newVersion!!.id}"))
+                    .header("Authorization", token.get())
+                    .header("Content-Type", "application/json")
+                    .method("PATCH", HttpRequest.BodyPublishers.ofString("""{"environment":"client_or_server"}"""))
+                    .build()
+                val response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString())
+                if (response.statusCode() !in 200..299) {
+                    throw GradleException("Failed to set Modrinth environment (${response.statusCode()}): ${response.body()}")
+                }
+            }
         }
     }
 }
