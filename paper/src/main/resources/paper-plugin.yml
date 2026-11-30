@@ -10,3 +10,12 @@ permissions:
   playhosting.tunnel:
     description: Allows viewing the play.hosting tunnel status
     default: op
+  playhosting.tunnel.reconnect:
+    description: Allows reconnecting the play.hosting tunnel
+    default: op
+  playhosting.tunnel.reset:
+    description: Allows replacing the play.hosting tunnel with a new one
+    default: op
+  playhosting.tunnel.reload:
+    description: Allows reloading the play.hosting config
+    default: op

@@ -1,0 +1,6 @@
+name: PlayHosting
+version: '${version}'
+main: hosting.play.agent.bungeecord.PlayHostingAgent
+description: Play Hosting - Third party server tunnel
+author: play.hosting
+website: https://play.hosting

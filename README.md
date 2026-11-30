@@ -8,9 +8,9 @@ Play Protect is a TCP tunneling plugin/mod for Minecraft that routes traffic thr
 
 Play Protect leverages the same DDoS Protection used by large servers such as Hoplite, Wynncraft, DonutSMP, Manacube, Lifesteal, Origin Realms, and Mineplex.
 
-40+ Points of Prescense across 21 locations in 6 continents, with up to 400TB/s of bandwidth capacity. 
+40+ Points of Presence across 21 locations in 6 continents, with up to 400TBPS of bandwidth capacity. 
 
-It supports singleplayer worlds, self-hosted servers, and third-party hosted servers, protecting you along with your playerbase's IP addresses.
+It supports singleplayer worlds, self-hosted servers, proxies, and third-party hosted servers, protecting you along with your playerbase's IP addresses.
 
 # What is a DDoS Attack?
 

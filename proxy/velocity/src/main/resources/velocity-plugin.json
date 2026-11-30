@@ -1,0 +1,10 @@
+{
+  "id": "playhosting",
+  "name": "PlayHosting",
+  "version": "${version}",
+  "description": "Play Hosting - Third party server tunnel",
+  "url": "https://play.hosting",
+  "authors": ["play.hosting"],
+  "dependencies": [],
+  "main": "hosting.play.agent.velocity.PlayHostingAgent"
+}

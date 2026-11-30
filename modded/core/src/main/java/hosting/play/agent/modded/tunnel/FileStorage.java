@@ -63,6 +63,17 @@ public final class FileStorage implements AgentStorage {
         }
     }
 
+    @Override
+    public synchronized void clearToken() {
+        this.token = null;
+
+        try {
+            Files.deleteIfExists(this.file);
+        } catch (IOException error) {
+            this.logger.warn("Failed to delete the tunnel token at {}", this.file, error);
+        }
+    }
+
     private void write(String token) throws IOException {
         Files.createDirectories(this.file.getParent());
 

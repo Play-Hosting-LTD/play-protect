@@ -5,7 +5,7 @@ plugins {
 }
 
 dependencies {
-    implementation(project(":core:agent"))
+    implementation(project(":core:command"))
     compileOnly("io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT")
 }
 
@@ -41,6 +41,6 @@ modrinth {
     versionName.set("Play Protect (Server | v${project.version})")
     uploadFile.set(tasks.shadowJar)
     changelog.set(providers.environmentVariable("MODRINTH_CHANGELOG").orElse("No changelog was specified."))
-    gameVersions.add("1.21.11")
+    gameVersions.addAll((property("modrinth_game_versions") as String).split(","))
     loaders.addAll("paper", "purpur", "folia")
 }

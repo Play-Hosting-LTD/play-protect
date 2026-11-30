@@ -20,6 +20,7 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 public final class ProtectClient implements AutoCloseable {
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(15);
+    private static final Duration CLOSE_TIMEOUT = Duration.ofSeconds(2);
 
     private final HttpClient http = HttpClient.newBuilder()
         .connectTimeout(CONNECT_TIMEOUT)
@@ -91,7 +92,14 @@ public final class ProtectClient implements AutoCloseable {
 
     @Override
     public void close() {
-        this.http.close();
+        this.http.shutdown();
+
+        try {
+            if (!this.http.awaitTermination(CLOSE_TIMEOUT)) this.http.shutdownNow();
+        } catch (InterruptedException error) {
+            this.http.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
     }
 
     private HttpRequest.Builder request(String path, @Nullable String token) {

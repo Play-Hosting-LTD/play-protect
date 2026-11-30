@@ -23,4 +23,14 @@ public interface AgentStorage {
      * @param token the token to store
      */
     void saveToken(String token);
+
+    /**
+     * Forgets the tunnel token, so a new tunnel is created on the next start
+     */
+    void clearToken();
+
+    /**
+     * Reloads the settings from where they are stored
+     */
+    default void reload() {}
 }

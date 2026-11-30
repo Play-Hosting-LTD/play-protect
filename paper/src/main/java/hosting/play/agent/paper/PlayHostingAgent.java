@@ -1,9 +1,12 @@
 package hosting.play.agent.paper;
 
-import hosting.play.agent.paper.command.TunnelCommand;
+import hosting.play.agent.command.brigadier.AdventureSources;
+import hosting.play.agent.command.brigadier.BrigadierCommands;
+import hosting.play.agent.command.tunnel.TunnelCommand;
 import hosting.play.agent.paper.network.PaperServerChannel;
 import hosting.play.agent.tunnel.TunnelRuntime;
 import io.netty.channel.ChannelFuture;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.checkerframework.checker.nullness.qual.Nullable;
@@ -24,7 +27,16 @@ public final class PlayHostingAgent extends JavaPlugin {
         this.runtime = runtime;
 
         this.getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, commands -> {
-            commands.registrar().register("tunnel", "Shows the status of the play.hosting tunnel", new TunnelCommand(runtime.agent()));
+            commands.registrar().register(
+                BrigadierCommands.create(
+                    TunnelCommand.create(runtime.agent()),
+                    AdventureSources.<CommandSourceStack>of(
+                        CommandSourceStack::getSender,
+                        (source, permission) -> source.getSender().hasPermission(permission)
+                    )
+                ).build(),
+                "Shows the status of the play.hosting tunnel"
+            );
         });
 
         this.getServer().getGlobalRegionScheduler().run(this, task -> this.start(runtime));

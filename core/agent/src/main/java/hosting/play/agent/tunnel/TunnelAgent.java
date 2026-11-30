@@ -12,10 +12,12 @@ import io.netty.channel.EventLoopGroup;
 import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.util.concurrent.DefaultThreadFactory;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import lombok.Getter;
 import lombok.experimental.Accessors;
@@ -42,6 +44,7 @@ public final class TunnelAgent {
 
     private final CompletableFuture<String> ready = new CompletableFuture<>();
     private final List<Consumer<AgentState>> listeners = new CopyOnWriteArrayList<>();
+    private final List<CompletableFuture<AgentState>> settling = new ArrayList<>();
     private final TunnelEvents events = new Events();
 
     private final AgentPlatform platform;
@@ -49,7 +52,9 @@ public final class TunnelAgent {
     private final Logger logger;
     private final EventLoopGroup group;
     private final EventLoop loop;
-    private final ProtectClient protect;
+    private ProtectClient protect;
+    private String apiUrl;
+    private boolean started;
     private boolean running;
 
     public TunnelAgent(AgentPlatform platform, LocalBackend backend) {
@@ -60,7 +65,8 @@ public final class TunnelAgent {
         this.logger = platform.logger();
         this.group = new NioEventLoopGroup(threads, new DefaultThreadFactory("playhosting-agent", true));
         this.loop = this.group.next();
-        this.protect = new ProtectClient(platform.storage().apiUrl(), platform.software());
+        this.apiUrl = platform.storage().apiUrl();
+        this.protect = new ProtectClient(this.apiUrl, platform.software());
     }
 
     /**
@@ -68,15 +74,45 @@ public final class TunnelAgent {
      */
     public void start() {
         this.loop.execute(() -> {
-            if (this.running) return;
+            this.started = true;
+            this.begin();
+        });
+    }
 
-            this.running = true;
-            this.failure = null;
-            this.transition(AgentState.CONNECTING);
+    /**
+     * Disconnects from play.hosting and connects again, also recovering from a failure
+     * @return a future completing with the state the agent settles in, once connected, failed or stopped
+     */
+    public CompletableFuture<AgentState> restart() {
+        return this.settle(this::restartNow);
+    }
 
-            final TokenProvisioner provisioner = new TokenProvisioner(this.platform, this.protect, this.loop, this.events);
-            this.provisioner = provisioner;
-            provisioner.provision().thenAcceptAsync(this::connect, this.loop);
+    /**
+     * Forgets the tunnel token and connects with a newly created tunnel, so players join through a new hostname
+     * @return a future completing with the state the agent settles in, once connected, failed or stopped
+     */
+    public CompletableFuture<AgentState> reset() {
+        return this.settle(() -> {
+            this.platform.storage().clearToken();
+            this.hostname = null;
+            return this.restartNow();
+        });
+    }
+
+    /**
+     * Reloads the stored settings and connects again with them
+     * @return a future completing with the state the agent settles in, once connected, failed or stopped
+     */
+    public CompletableFuture<AgentState> reload() {
+        return this.settle(() -> {
+            try {
+                this.platform.storage().reload();
+            } catch (RuntimeException error) {
+                this.logger.error("Failed to reload the settings", error);
+                return false;
+            }
+
+            return this.restartNow();
         });
     }
 
@@ -114,6 +150,50 @@ public final class TunnelAgent {
      */
     public void onStateChange(Consumer<AgentState> listener) {
         this.listeners.add(listener);
+    }
+
+    private void begin() {
+        if (this.running) return;
+
+        this.running = true;
+        this.failure = null;
+        this.transition(AgentState.CONNECTING);
+
+        final TokenProvisioner provisioner = new TokenProvisioner(this.platform, this.protect, this.loop, this.events);
+        this.provisioner = provisioner;
+        provisioner.provision().thenAcceptAsync(token -> {
+            if (this.provisioner == provisioner) this.connect(token);
+        }, this.loop);
+    }
+
+    private CompletableFuture<AgentState> settle(BooleanSupplier restart) {
+        final CompletableFuture<AgentState> settled = new CompletableFuture<>();
+
+        this.loop.execute(() -> {
+            if (restart.getAsBoolean()) this.settling.add(settled);
+            else settled.complete(this.state);
+        });
+
+        return settled;
+    }
+
+    private boolean restartNow() {
+        if (!this.started) return false;
+
+        this.running = false;
+        this.stopTasks();
+
+        final String apiUrl = this.platform.storage().apiUrl();
+        if (!apiUrl.equals(this.apiUrl)) {
+            final ProtectClient previous = this.protect;
+            CompletableFuture.runAsync(previous::close);
+
+            this.apiUrl = apiUrl;
+            this.protect = new ProtectClient(apiUrl, this.platform.software());
+        }
+
+        this.begin();
+        return true;
     }
 
     private void connect(String token) {
@@ -176,6 +256,11 @@ public final class TunnelAgent {
                 this.logger.warn("A tunnel state listener failed", error);
             }
         }
+
+        if (state != AgentState.CONNECTED && state != AgentState.STOPPED && !state.failed()) return;
+
+        for (final CompletableFuture<AgentState> settled : this.settling) settled.complete(state);
+        this.settling.clear();
     }
 
     private void stopTasks() {

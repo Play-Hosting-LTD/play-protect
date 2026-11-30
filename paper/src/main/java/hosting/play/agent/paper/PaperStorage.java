@@ -35,4 +35,14 @@ public final class PaperStorage implements AgentStorage {
         this.plugin.getConfig().set(TOKEN, token);
         this.plugin.saveConfig();
     }
+
+    @Override
+    public synchronized void clearToken() {
+        this.saveToken("");
+    }
+
+    @Override
+    public synchronized void reload() {
+        this.plugin.reloadConfig();
+    }
 }
