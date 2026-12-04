@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/banner.png" alt="Banner for Play Protect" width="100%" />
+  <img src="assets/dragon-logo.png" alt="Banner for Play Protect" width="100%" />
 </p>
 
 # What is Play Protect?
