@@ -5,7 +5,7 @@ plugins {
 }
 
 dependencies {
-    implementation(project(":core:command"))
+    implementation(project(":core:adventure"))
     compileOnly("io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT")
 }
 

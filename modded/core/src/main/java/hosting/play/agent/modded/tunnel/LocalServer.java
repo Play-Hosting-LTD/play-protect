@@ -1,7 +1,10 @@
 package hosting.play.agent.modded.tunnel;
 
+import hosting.play.agent.platform.PlayerCount;
 import io.netty.channel.Channel;
 import java.nio.file.Path;
+import java.util.concurrent.CompletionStage;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
  * The Minecraft server running inside the game that players are tunneled to, implemented for each Minecraft version
@@ -21,7 +24,23 @@ public interface LocalServer {
     Channel channel();
 
     /**
-     * @return the directory the launcher started the game in, usually {@code .minecraft}
+     * @return the directory holding the {@code .play} folder
      */
-    Path gameDirectory();
+    Path directory();
+
+    /**
+     * @return whether this is a dedicated server
+     */
+    boolean dedicated();
+
+    /**
+     * Sets the maximum player count on the server
+     * @param limit the limit set on the play.hosting dashboard, or null to restore default behaviour
+     */
+    void maxPlayers(@Nullable Integer limit);
+
+    /**
+     * @return the players online
+     */
+    CompletionStage<PlayerCount> players();
 }

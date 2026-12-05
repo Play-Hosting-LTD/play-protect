@@ -2,8 +2,10 @@ package hosting.play.agent.tunnel;
 
 import hosting.play.agent.platform.AgentPlatform;
 import hosting.play.agent.platform.LocalBackend;
+import hosting.play.agent.protect.ClaimLink;
 import hosting.play.agent.protect.ProtectClient;
 import hosting.play.agent.protect.ProtectSession;
+import hosting.play.agent.protect.TunnelInfo;
 import hosting.play.agent.tunnel.central.CentralConnection;
 import hosting.play.agent.tunnel.protect.ProtectConnection;
 import hosting.play.agent.tunnel.session.SessionLinker;
@@ -14,6 +16,7 @@ import io.netty.util.concurrent.DefaultThreadFactory;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
@@ -41,6 +44,7 @@ public final class TunnelAgent {
     private @Nullable TokenProvisioner provisioner;
     private @Nullable CentralConnection central;
     private @Nullable ProtectConnection socket;
+    private @Nullable Integer maxPlayers;
 
     private final CompletableFuture<String> ready = new CompletableFuture<>();
     private final List<Consumer<AgentState>> listeners = new CopyOnWriteArrayList<>();
@@ -70,13 +74,59 @@ public final class TunnelAgent {
     }
 
     /**
-     * Starts the agent, creating a tunnel first if no token is configured
+     * Readies the agent once the server is listening, connecting right away if the tunnel was left running
      */
     public void start() {
         this.loop.execute(() -> {
             this.started = true;
-            this.begin();
+            if (this.platform.storage().enabled()) this.begin();
         });
+    }
+
+    /**
+     * Starts the tunnel and remembers to keep it running across restarts, creating a tunnel first if no token is
+     * configured
+     * @return a future completing with the state the agent settles in, once connected, failed or stopped
+     */
+    public CompletableFuture<AgentState> enable() {
+        return this.settle(() -> {
+            this.platform.storage().saveEnabled(true);
+            if (!this.started || this.running) return false;
+
+            this.begin();
+            return true;
+        });
+    }
+
+    /**
+     * Stops the tunnel and remembers to keep it stopped across restarts, keeping its token so it can be started again
+     * with the same address
+     * @return a future completing once the tunnel is stopped
+     */
+    public CompletableFuture<Void> disable() {
+        return CompletableFuture.runAsync(() -> {
+            this.platform.storage().saveEnabled(false);
+
+            this.running = false;
+            this.failure = null;
+            this.stopTasks();
+            this.transition(AgentState.STOPPED);
+            this.applyMaxPlayers(null);
+        }, this.loop);
+    }
+
+    /**
+     * Requests a link to the tunnel's page on the play.hosting dashboard, which links the tunnel to whoever opens it if
+     * it does not belong to an account yet
+     * @return a future completing with the link, or exceptionally if no tunnel was created yet
+     */
+    public CompletableFuture<ClaimLink> console() {
+        return CompletableFuture.supplyAsync(() -> {
+            final @Nullable String token = this.platform.storage().token();
+            if (token == null) throw new IllegalStateException("the tunnel was never started");
+
+            return new ProtectSession(this.protect, token);
+        }, this.loop).thenCompose(ProtectSession::claim);
     }
 
     /**
@@ -127,6 +177,7 @@ public final class TunnelAgent {
             this.listeners.clear();
             this.transition(AgentState.STOPPED);
             this.stopTasks();
+            this.applyMaxPlayers(null);
         }).awaitUninterruptibly(SHUTDOWN_TIMEOUT.toMillis());
 
         this.group.shutdownGracefully(0, SHUTDOWN_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS)
@@ -179,6 +230,7 @@ public final class TunnelAgent {
 
     private boolean restartNow() {
         if (!this.started) return false;
+        if (!this.platform.storage().enabled()) return false;
 
         this.running = false;
         this.stopTasks();
@@ -199,7 +251,8 @@ public final class TunnelAgent {
     private void connect(String token) {
         if (!this.running) return;
 
-        final TunnelContext context = new TunnelContext(this.logger, this.loop, new ProtectSession(this.protect, token), this.events);
+        final ProtectSession session = new ProtectSession(this.protect, token);
+        final TunnelContext context = new TunnelContext(this.logger, this.loop, session, this.events, this.platform::players);
         final SessionLinker sessions = new SessionLinker(this.logger, this.group, this.backend);
 
         final CentralConnection central = new CentralConnection(context, sessions);
@@ -222,6 +275,28 @@ public final class TunnelAgent {
         this.transition(AgentState.CONNECTED);
     }
 
+    private void tunnel(TunnelInfo tunnel) {
+        if (!this.running) return;
+
+        if (this.hostname != null && !tunnel.hostname().equals(this.hostname)) {
+            this.logger.info("The tunnel was renamed to {}", tunnel.hostname());
+        }
+
+        this.applyMaxPlayers(tunnel.maxPlayers());
+    }
+
+    private void applyMaxPlayers(@Nullable Integer limit) {
+        if (Objects.equals(limit, this.maxPlayers)) return;
+
+        this.maxPlayers = limit;
+
+        try {
+            this.platform.maxPlayers(limit);
+        } catch (RuntimeException error) {
+            this.logger.warn("Failed to apply the player limit", error);
+        }
+    }
+
     private void disconnected() {
         if (this.running) this.transition(AgentState.RECONNECTING);
     }
@@ -241,6 +316,7 @@ public final class TunnelAgent {
         this.ready.completeExceptionally(new IllegalStateException(failure.message()));
 
         this.stopTasks();
+        this.applyMaxPlayers(null);
     }
 
     private void transition(AgentState state) {
@@ -287,6 +363,11 @@ public final class TunnelAgent {
         @Override
         public void disconnected() {
             TunnelAgent.this.disconnected();
+        }
+
+        @Override
+        public void tunnel(TunnelInfo tunnel) {
+            TunnelAgent.this.tunnel(tunnel);
         }
 
         @Override

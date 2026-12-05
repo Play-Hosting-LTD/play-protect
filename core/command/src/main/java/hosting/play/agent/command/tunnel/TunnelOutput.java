@@ -3,6 +3,7 @@ package hosting.play.agent.command.tunnel;
 import hosting.play.agent.command.CommandOutput;
 import hosting.play.agent.command.message.Message;
 import hosting.play.agent.command.message.MessageColor;
+import hosting.play.agent.protect.ClaimLink;
 import hosting.play.agent.tunnel.AgentState;
 import hosting.play.agent.tunnel.TunnelAgent;
 import org.checkerframework.checker.nullness.qual.Nullable;
@@ -36,6 +37,20 @@ public sealed interface TunnelOutput extends CommandOutput {
 
     record Reloading() implements TunnelOutput {}
 
+    record Starting() implements TunnelOutput {}
+
+    record Disabled() implements TunnelOutput {}
+
+    /**
+     * @param link the link to the tunnel's dashboard page
+     */
+    record Console(ClaimLink link) implements TunnelOutput {}
+
+    /**
+     * @param reason why no link could be created
+     */
+    record ConsoleFailed(String reason) implements TunnelOutput {}
+
     /**
      * @return the current status of the agent
      */
@@ -67,7 +82,8 @@ public sealed interface TunnelOutput extends CommandOutput {
             case Stopped() -> Message.builder()
                 .text("■ Offline", MessageColor.ERROR)
                 .newline()
-                .text("The tunnel is not running, check the console for errors", MessageColor.MUTED)
+                .text("The tunnel is not running. ", MessageColor.MUTED)
+                .command("Start it", MessageColor.SUCCESS, "/tunnel start")
                 .build();
             case Failed(String reason) -> Message.builder()
                 .text("■ Stopped", MessageColor.ERROR)
@@ -82,7 +98,30 @@ public sealed interface TunnelOutput extends CommandOutput {
                 .command("Confirm", MessageColor.ERROR, "/tunnel reset confirm")
                 .build();
             case Resetting() -> Message.of("■ Creating a new tunnel...", MessageColor.WARNING);
-            case Reloading() -> Message.of("■ Reloaded the config, reconnecting...", MessageColor.WARNING);
+            case Reloading() -> Message.of("■ Reloaded .play/data.json, reconnecting...", MessageColor.WARNING);
+            case Starting() -> Message.of("■ Starting the tunnel...", MessageColor.WARNING);
+            case Disabled() -> Message.builder()
+                .text("■ Tunnel stopped", MessageColor.ERROR)
+                .newline()
+                .text("It stays stopped across restarts and keeps its address. ", MessageColor.MUTED)
+                .command("Start it again", MessageColor.SUCCESS, "/tunnel start")
+                .build();
+            case Console(ClaimLink link) when link.claimed() -> Message.builder()
+                .text("■ Tunnel console", MessageColor.GOLD)
+                .newline()
+                .link("Open the play.hosting dashboard", MessageColor.TEXT, link.url())
+                .build();
+            case Console(ClaimLink link) -> Message.builder()
+                .text("■ Link this tunnel to your account", MessageColor.GOLD)
+                .newline()
+                .text("Anyone who opens this link can claim the tunnel, it works once within 10 minutes. ", MessageColor.MUTED)
+                .link("Open the dashboard", MessageColor.TEXT, link.url())
+                .build();
+            case ConsoleFailed(String reason) -> Message.builder()
+                .text("■ Could not open the console", MessageColor.ERROR)
+                .newline()
+                .text(reason, MessageColor.MUTED)
+                .build();
         };
     }
 }

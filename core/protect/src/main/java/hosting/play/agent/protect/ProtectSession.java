@@ -24,6 +24,13 @@ public record ProtectSession(ProtectClient client, String token) {
     }
 
     /**
+     * @see ProtectClient#claim(String)
+     */
+    public CompletableFuture<ClaimLink> claim() {
+        return this.client.claim(this.token);
+    }
+
+    /**
      * @see ProtectClient#connect(String, WebSocket.Listener)
      */
     public CompletableFuture<WebSocket> connect(WebSocket.Listener listener) {

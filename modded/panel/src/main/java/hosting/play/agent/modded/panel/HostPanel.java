@@ -22,6 +22,9 @@ import org.checkerframework.checker.nullness.qual.Nullable;
  * @author polar
  */
 public final class HostPanel extends UIContainer {
+    public static final float WIDTH = 660F;
+    public static final float HEIGHT = 390F;
+
     private static final float HEADER_HEIGHT = 24F;
     private static final float PADDING = 8F;
     private static final float STATUS_Y = HEADER_HEIGHT + PADDING;
@@ -56,8 +59,9 @@ public final class HostPanel extends UIContainer {
         window.paint(Theme.GUI_BACKGROUND, Theme.OUTLINE);
         window.setX(Layout.centerX());
         window.setY(Layout.centerY());
-        window.setWidth(Layout.atMost(660F, 24F));
-        window.setHeight(Layout.atMostTall(390F, 16F));
+
+        window.setWidth(Layout.atMost(WIDTH, 24F));
+        window.setHeight(Layout.atMostTall(HEIGHT, 16F));
 
         this.header.setWidth(Layout.fraction(1F));
         this.header.setHeight(Layout.px(HEADER_HEIGHT));
@@ -108,6 +112,7 @@ public final class HostPanel extends UIContainer {
         }
 
         if (clockTicked || !tunnel.equals(this.lastStatus)) this.status.update(tunnel);
+        this.status.tick();
 
         this.lastSnapshot = snapshot;
         this.lastStatus = tunnel;

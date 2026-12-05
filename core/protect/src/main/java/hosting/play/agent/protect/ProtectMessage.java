@@ -11,6 +11,7 @@ import org.checkerframework.checker.nullness.qual.Nullable;
  * @author santio
  */
 public record ProtectMessage(@Nullable String type, @Nullable TunnelInfo tunnel) {
+    private static final String HELLO = "hello";
     private static final String UPDATED = "updated";
 
     /**
@@ -26,9 +27,9 @@ public record ProtectMessage(@Nullable String type, @Nullable TunnelInfo tunnel)
     }
 
     /**
-     * @return the tunnel after it was changed, if this message announces a change
+     * @return the current tunnel data
      */
-    public Optional<TunnelInfo> updatedTunnel() {
-        return UPDATED.equals(this.type) ? Optional.ofNullable(this.tunnel) : Optional.empty();
+    public Optional<TunnelInfo> currentTunnel() {
+        return HELLO.equals(this.type) || UPDATED.equals(this.type) ? Optional.ofNullable(this.tunnel) : Optional.empty();
     }
 }

@@ -1,5 +1,6 @@
 package hosting.play.agent.modded.tunnel;
 
+import hosting.play.agent.protect.ClaimLink;
 import hosting.play.agent.protect.ProtectException;
 import hosting.play.agent.tunnel.AgentState;
 import hosting.play.agent.tunnel.TunnelAgent;
@@ -31,7 +32,7 @@ public final class TunnelSession implements AutoCloseable {
      * @throws IllegalStateException if the server's network could not be hooked into
      */
     public TunnelSession(LocalServer server) {
-        final FileStorage storage = new FileStorage(server.gameDirectory(), LOGGER);
+        final ModdedStorage storage = new ModdedStorage(server.directory(), LOGGER);
 
         this.runtime = new TunnelRuntime(new ModdedPlatform(server, LOGGER, storage));
         this.agent = this.runtime.agent();
@@ -42,6 +43,15 @@ public final class TunnelSession implements AutoCloseable {
             this.runtime.close();
             throw new IllegalStateException("Failed to hook into the world's network: " + error.getMessage(), error);
         }
+
+        this.agent.enable();
+    }
+
+    /**
+     * @see TunnelAgent#console()
+     */
+    public CompletableFuture<ClaimLink> console() {
+        return this.agent.console();
     }
 
     /**

@@ -14,11 +14,18 @@ Setting up Play Protect is easy! Download the jar for your platform of choice, a
 
 On modded clients running single-player worlds, press escape with the mod active, and then press the Play Hosting logo. Then copy the IP and send it to your friends, and they will be able to connect! It's that simple.
 
-On servers, add the plugin file to your servers plugins folder, and then type /tunnel to get the IP of your server.
+On servers (Paper, Velocity, BungeeCord, or Fabric/NeoForge dedicated servers), add the plugin or mod to your server, then run:
+
+- `/tunnel start` to start the tunnel
+- `/tunnel stop` to stop the tunnel (it'll remember your previous tunnel name)
+- `/tunnel console` to get a link to manage the tunnel
+- `/tunnel` to see the tunnel information
+
+All settings (`apiUrl`, the tunnel's `token`, and whether it is `enabled`) are stored in `.play/data.json` in the server's working directory.
 
 ## Permissions
 
-There is a single permission on the Paper plugin to allow you to see /tunnel, which is `playhosting.tunnel`.
+On Paper, `play.protect.*` grants every tunnel command. Each subcommand has its own permission: `play.protect.status` (required by all of them), `play.protect.start`, `play.protect.stop`, `play.protect.console`, `play.protect.reconnect`, `play.protect.reset`, and `play.protect.reload`. On modded dedicated servers, `/tunnel` requires operator level 3 (so just /op).
 
 # How It Works
 

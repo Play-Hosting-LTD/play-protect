@@ -1,5 +1,6 @@
 package hosting.play.agent.modded.tunnel;
 
+import hosting.play.agent.protect.ClaimLink;
 import hosting.play.agent.protect.ProtectException;
 import hosting.play.agent.tunnel.AgentState;
 import java.time.Instant;
@@ -57,6 +58,17 @@ public final class TunnelController {
             .whenComplete((hostname, error) -> {
                 if (error != null) this.fail(created, this.reason(error));
             });
+    }
+
+    /**
+     * Requests a link to the tunnel's page on the play.hosting dashboard
+     * @return a future completing with the link
+     */
+    public CompletableFuture<ClaimLink> console() {
+        final @Nullable Attempt current = this.attempt.get();
+        if (current == null) return CompletableFuture.failedFuture(new IllegalStateException("the world is not shared"));
+
+        return current.session.thenCompose(TunnelSession::console);
     }
 
     /**

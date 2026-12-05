@@ -2,10 +2,16 @@ package hosting.play.agent.proxy;
 
 import hosting.play.agent.command.CommandNode;
 import hosting.play.agent.command.tunnel.TunnelCommand;
+import hosting.play.agent.platform.FileStorage;
+import hosting.play.agent.platform.PlayerLimit;
 import hosting.play.agent.tunnel.TunnelRuntime;
 import io.netty.channel.Channel;
-import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Collection;
+import java.util.UUID;
+import java.util.function.Supplier;
+import lombok.Getter;
+import lombok.experimental.Accessors;
 import org.checkerframework.checker.nullness.qual.Nullable;
 import org.slf4j.Logger;
 
@@ -13,7 +19,10 @@ import org.slf4j.Logger;
  * Runs the play.hosting tunnel agent on a proxy
  * @author polar
  */
+@Accessors(fluent = true)
 public final class ProxyAgent {
+    @Getter private final PlayerLimit limit = new PlayerLimit();
+
     private final Logger logger;
 
     private @Nullable TunnelRuntime runtime;
@@ -24,21 +33,15 @@ public final class ProxyAgent {
     }
 
     /**
-     * Loads the config and creates the agent, without connecting yet
-     * @param dataDirectory the plugin's data directory
+     * Creates the agent, without connecting, and reads its settings
      * @param software free text describing the proxy and agent
-     * @return the /tunnel command, or null if the agent could not be created
+     * @param online the unique ids of the players online
+     * @return the /tunnel command
      */
-    public synchronized @Nullable CommandNode enable(Path dataDirectory, String software) {
-        final YamlStorage storage;
-        try {
-            storage = YamlStorage.load(dataDirectory);
-        } catch (IOException | RuntimeException error) {
-            this.logger.error("Failed to load the config, the tunnel is disabled", error);
-            return null;
-        }
-
-        final TunnelRuntime runtime = new TunnelRuntime(new ProxyPlatform(software, this.logger, storage));
+    public synchronized CommandNode enable(String software, Supplier<Collection<UUID>> online) {
+        final FileStorage storage = new FileStorage(Path.of("").toAbsolutePath(), this.logger);
+        final ProxyPlatform platform = new ProxyPlatform(software, this.logger, storage, this.limit, online);
+        final TunnelRuntime runtime = new TunnelRuntime(platform);
         this.runtime = runtime;
 
         return TunnelCommand.create(runtime.agent());

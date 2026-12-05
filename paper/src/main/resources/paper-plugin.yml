@@ -7,15 +7,35 @@ website: https://play.hosting
 api-version: '1.21.11'
 folia-supported: true
 permissions:
-  playhosting.tunnel:
-    description: Allows viewing the play.hosting tunnel status
+  play.protect.*:
+    description: Allows every play.hosting tunnel command
     default: op
-  playhosting.tunnel.reconnect:
+    children:
+      play.protect.status: true
+      play.protect.start: true
+      play.protect.stop: true
+      play.protect.console: true
+      play.protect.reconnect: true
+      play.protect.reset: true
+      play.protect.reload: true
+  play.protect.status:
+    description: Allows viewing the play.hosting tunnel status, required by every other tunnel command
+    default: op
+  play.protect.start:
+    description: Allows starting the play.hosting tunnel
+    default: op
+  play.protect.stop:
+    description: Allows stopping the play.hosting tunnel
+    default: op
+  play.protect.console:
+    description: Allows opening the play.hosting dashboard and linking the tunnel to an account
+    default: op
+  play.protect.reconnect:
     description: Allows reconnecting the play.hosting tunnel
     default: op
-  playhosting.tunnel.reset:
+  play.protect.reset:
     description: Allows replacing the play.hosting tunnel with a new one
     default: op
-  playhosting.tunnel.reload:
-    description: Allows reloading the play.hosting config
+  play.protect.reload:
+    description: Allows reloading the play.hosting settings from .play/data.json
     default: op

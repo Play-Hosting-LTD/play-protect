@@ -35,6 +35,7 @@ public class BungeeMessages {
         if (click != null) component.setClickEvent(new ClickEvent(switch (click.action()) {
             case COPY -> ClickEvent.Action.COPY_TO_CLIPBOARD;
             case RUN -> ClickEvent.Action.RUN_COMMAND;
+            case OPEN -> ClickEvent.Action.OPEN_URL;
         }, click.value()));
 
         final @Nullable String hover = segment.hover();

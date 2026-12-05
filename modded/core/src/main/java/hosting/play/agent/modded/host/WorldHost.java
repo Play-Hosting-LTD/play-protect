@@ -1,6 +1,7 @@
 package hosting.play.agent.modded.host;
 
 import hosting.play.agent.modded.tunnel.TunnelStatus;
+import hosting.play.agent.protect.ClaimLink;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -36,6 +37,12 @@ public interface WorldHost {
      * @return the current status of the tunnel sharing the world
      */
     TunnelStatus tunnel();
+
+    /**
+     * Requests a link to the tunnel's page on the play.hosting dashboard
+     * @return a future completing with the link
+     */
+    CompletableFuture<ClaimLink> console();
 
     /**
      * @param setting the setting to change

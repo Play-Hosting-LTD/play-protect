@@ -1,5 +1,7 @@
 package hosting.play.agent.tunnel.protect;
 
+import hosting.play.agent.platform.PlayerCount;
+import hosting.play.agent.protect.AgentMessage;
 import hosting.play.agent.protect.ProtectException;
 import hosting.play.agent.protect.ProtectMessage;
 import hosting.play.agent.tunnel.Failure;
@@ -11,7 +13,9 @@ import java.net.http.WebSocket;
 import java.time.Duration;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import org.checkerframework.checker.nullness.qual.Nullable;
 import org.slf4j.Logger;
@@ -23,9 +27,15 @@ import org.slf4j.Logger;
 public final class ProtectConnection implements WebSocket.Listener {
     private static final int REPLACED = 4000;
     private static final int REVOKED = 4001;
+
     private static final Duration CLOSE_TIMEOUT = Duration.ofSeconds(1);
+    private static final Duration STATS_INTERVAL = Duration.ofSeconds(5);
+    private static final Duration COUNT_TIMEOUT = Duration.ofSeconds(10);
 
     private @Nullable WebSocket socket;
+    private @Nullable ScheduledFuture<?> stats;
+    private CompletableFuture<?> sending = CompletableFuture.completedFuture(null);
+    private boolean reporting;
 
     private final StringBuilder buffer = new StringBuilder();
 
@@ -58,13 +68,18 @@ public final class ProtectConnection implements WebSocket.Listener {
             this.reconnector.stop();
 
             final @Nullable WebSocket current = this.socket;
-            this.socket = null;
+            this.detach();
+
             if (current == null) return;
 
             current.sendClose(WebSocket.NORMAL_CLOSURE, "agent stopped")
                 .completeOnTimeout(current, CLOSE_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS)
                 .whenComplete((result, error) -> current.abort());
         });
+    }
+
+    public void send(AgentMessage message) {
+        this.loop.execute(() -> this.enqueue(message));
     }
 
     @Override
@@ -77,6 +92,7 @@ public final class ProtectConnection implements WebSocket.Listener {
 
             this.socket = socket;
             this.reconnector.reset();
+            this.stats = this.loop.scheduleAtFixedRate(this::report, 0, STATS_INTERVAL.toMillis(), TimeUnit.MILLISECONDS);
             this.logger.debug("Connected to the play.hosting agent socket");
         });
 
@@ -109,7 +125,8 @@ public final class ProtectConnection implements WebSocket.Listener {
             if (socket != this.socket) return;
 
             this.logger.warn("Lost the play.hosting agent socket: {}", error.getMessage());
-            this.socket = null;
+            this.detach();
+
             this.reconnector.retry();
         });
     }
@@ -136,13 +153,13 @@ public final class ProtectConnection implements WebSocket.Listener {
             return;
         }
 
-        message.get().updatedTunnel().ifPresent(tunnel -> this.logger.info("The tunnel was renamed to {}", tunnel.hostname()));
+        message.get().currentTunnel().ifPresent(this.events::tunnel);
     }
 
     private void closed(WebSocket socket, int code, String reason) {
         if (socket != this.socket) return;
 
-        this.socket = null;
+        this.detach();
         if (this.reconnector.stopped()) return;
 
         switch (code) {
@@ -152,6 +169,57 @@ public final class ProtectConnection implements WebSocket.Listener {
                 this.logger.warn("play.hosting closed the agent socket ({}), reconnecting", code);
                 this.reconnector.retry();
             }
+        }
+    }
+
+    private void detach() {
+        this.socket = null;
+        this.sending = CompletableFuture.completedFuture(null);
+
+        final @Nullable ScheduledFuture<?> current = this.stats;
+        this.stats = null;
+        if (current != null) current.cancel(false);
+    }
+
+    private void enqueue(AgentMessage message) {
+        final @Nullable WebSocket current = this.socket;
+        if (current == null) return;
+
+        final String json = message.json();
+
+        this.sending = this.sending
+            .exceptionally(error -> null)
+            .thenCompose(previous -> current.sendText(json, true))
+            .whenComplete((sent, error) -> {
+                if (error != null) this.logger.debug("Failed to send a {} message to play.hosting", message.type(), error);
+            });
+    }
+
+    private void report() {
+        if (this.socket == null || this.reporting || !this.sending.isDone()) return;
+
+        this.reporting = true;
+
+        this.count().whenCompleteAsync((count, error) -> {
+            this.reporting = false;
+
+            if (error != null) {
+                this.logger.debug("Failed to count the players online", error);
+                return;
+            }
+
+            final AgentMessage.Stats.Players players = new AgentMessage.Stats.Players(count.java(), count.bedrock());
+            this.enqueue(new AgentMessage.Stats(players));
+        }, this.loop);
+    }
+
+    private CompletableFuture<PlayerCount> count() {
+        try {
+            return this.context.players().get()
+                .toCompletableFuture()
+                .orTimeout(COUNT_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (RuntimeException error) {
+            return CompletableFuture.failedFuture(error);
         }
     }
 

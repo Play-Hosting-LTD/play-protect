@@ -4,10 +4,13 @@ import hosting.play.agent.command.brigadier.AdventureSources;
 import hosting.play.agent.command.brigadier.BrigadierCommands;
 import hosting.play.agent.command.tunnel.TunnelCommand;
 import hosting.play.agent.paper.network.PaperServerChannel;
+import hosting.play.agent.platform.FileStorage;
+import hosting.play.agent.platform.PlayerLimit;
 import hosting.play.agent.tunnel.TunnelRuntime;
 import io.netty.channel.ChannelFuture;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
+import java.nio.file.Path;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
@@ -21,10 +24,13 @@ public final class PlayHostingAgent extends JavaPlugin {
 
     @Override
     public void onEnable() {
-        this.saveDefaultConfig();
+        final PlayerLimit limit = new PlayerLimit();
+        final FileStorage storage = new FileStorage(Path.of("").toAbsolutePath(), this.getSLF4JLogger());
 
-        final TunnelRuntime runtime = new TunnelRuntime(new PaperPlatform(this, new PaperStorage(this)));
+        final TunnelRuntime runtime = new TunnelRuntime(new PaperPlatform(this, storage, limit));
         this.runtime = runtime;
+
+        this.getServer().getPluginManager().registerEvents(new PlayerLimitListener(limit), this);
 
         this.getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, commands -> {
             commands.registrar().register(

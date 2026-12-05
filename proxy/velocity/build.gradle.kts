@@ -6,6 +6,7 @@ plugins {
 
 dependencies {
     implementation(project(":proxy:common"))
+    implementation(project(":core:adventure"))
     compileOnly("com.velocitypowered:velocity-api:4.3.1")
 }
 

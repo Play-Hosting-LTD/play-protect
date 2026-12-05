@@ -1,5 +1,6 @@
 dependencies {
     api(project(":core:agent"))
+    api(project(":core:command"))
 }
 
 tasks.processResources {

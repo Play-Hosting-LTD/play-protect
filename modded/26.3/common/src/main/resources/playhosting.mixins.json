@@ -7,7 +7,12 @@
     "IntegratedServerMixin",
     "PauseScreenMixin"
   ],
+  "server": [
+    "DedicatedServerMixin"
+  ],
   "mixins": [
+    "CommandsMixin",
+    "MinecraftServerMixin",
     "PlayerListMixin",
     "ServerConnectionListenerAccessor"
   ],

@@ -10,6 +10,7 @@ import hosting.play.agent.modded.host.WorldHost;
 import hosting.play.agent.modded.host.WorldSnapshot;
 import hosting.play.agent.modded.tunnel.TunnelController;
 import hosting.play.agent.modded.tunnel.TunnelStatus;
+import hosting.play.agent.protect.ClaimLink;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.EnumSet;
@@ -88,6 +89,11 @@ public final class IntegratedWorldHost implements WorldHost {
     @Override
     public TunnelStatus tunnel() {
         return TunnelController.instance().status();
+    }
+
+    @Override
+    public CompletableFuture<ClaimLink> console() {
+        return TunnelController.instance().console();
     }
 
     @Override

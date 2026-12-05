@@ -2,6 +2,7 @@ package hosting.play.agent.modded.mixin;
 
 import hosting.play.agent.modded.client.host.FlightControl;
 import hosting.play.agent.modded.client.tunnel.LanTunnel;
+import hosting.play.agent.modded.server.MaxPlayersOverride;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.server.players.NameAndId;
@@ -47,6 +48,15 @@ public abstract class IntegratedServerMixin implements FlightControl {
         if (entry == null) return;
 
         cir.setReturnValue(entry.permissions());
+    }
+
+    /**
+     * Vanilla caps worlds opened to LAN at 8 players, so we override it
+     */
+    @Inject(method = "getMaxPlayers", at = @At("HEAD"), cancellable = true)
+    private void playhosting$maxPlayers(CallbackInfoReturnable<Integer> cir) {
+        final @Nullable Integer limit = ((MaxPlayersOverride) this).playhosting$maxPlayers();
+        if (limit != null) cir.setReturnValue(limit);
     }
 
     public boolean allowFlight() {

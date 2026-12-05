@@ -16,7 +16,7 @@ public record Segment(String text, MessageColor color, boolean bold, @Nullable C
     /**
      * What clicking a segment does
      * @param action the kind of action
-     * @param value the text copied or command run
+     * @param value the text copied, command run or link opened
      * @author polar
      */
     public record Click(Action action, String value) {
@@ -24,6 +24,7 @@ public record Segment(String text, MessageColor color, boolean bold, @Nullable C
         public enum Action {
             COPY,
             RUN,
+            OPEN,
         }
     }
 }

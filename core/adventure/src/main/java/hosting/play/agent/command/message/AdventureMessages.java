@@ -30,6 +30,7 @@ public class AdventureMessages {
         if (click != null) component = component.clickEvent(switch (click.action()) {
             case COPY -> ClickEvent.copyToClipboard(click.value());
             case RUN -> ClickEvent.runCommand(click.value());
+            case OPEN -> ClickEvent.openUrl(click.value());
         });
 
         final @Nullable String hover = segment.hover();

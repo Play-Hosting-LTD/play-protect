@@ -2,13 +2,16 @@ package hosting.play.agent.modded.tunnel;
 
 import hosting.play.agent.platform.AgentPlatform;
 import hosting.play.agent.platform.AgentStorage;
+import hosting.play.agent.platform.PlayerCount;
+import java.util.concurrent.CompletionStage;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.Accessors;
+import org.checkerframework.checker.nullness.qual.Nullable;
 import org.slf4j.Logger;
 
 /**
- * Exposes a server running inside the game to the tunnel agent
+ * Exposes a server running with the mod to the tunnel agent
  * @author santio
  */
 @Accessors(fluent = true)
@@ -26,11 +29,21 @@ public final class ModdedPlatform implements AgentPlatform {
 
     @Override
     public int tunnelTtl() {
-        return 36;
+        return this.server.dedicated() ? 72 : 36;
     }
 
     @Override
     public boolean replacesInvalidTunnel() {
-        return true;
+        return !this.server.dedicated();
+    }
+
+    @Override
+    public void maxPlayers(@Nullable Integer limit) {
+        this.server.maxPlayers(limit);
+    }
+
+    @Override
+    public CompletionStage<PlayerCount> players() {
+        return this.server.players();
     }
 }

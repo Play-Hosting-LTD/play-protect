@@ -1,18 +1,15 @@
 package hosting.play.agent.modded.client.host;
 
-import hosting.play.agent.modded.PlayHostingMod;
-import hosting.play.agent.modded.mixin.ServerConnectionListenerAccessor;
+import hosting.play.agent.modded.server.LocalServers;
 import hosting.play.agent.modded.tunnel.LocalServer;
+import hosting.play.agent.platform.PlayerCount;
 import io.netty.channel.Channel;
-import io.netty.channel.ChannelFuture;
-import io.netty.channel.socket.ServerSocketChannel;
 import java.nio.file.Path;
-import java.util.List;
+import java.util.concurrent.CompletionStage;
 import lombok.RequiredArgsConstructor;
-import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.server.IntegratedServer;
-import net.minecraft.server.network.ServerConnectionListener;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
  * Exposes the singleplayer world, opened to LAN, as the server players are tunneled to
@@ -24,23 +21,31 @@ public final class IntegratedLocalServer implements LocalServer {
 
     @Override
     public String software() {
-        return "minecraft/" + SharedConstants.getCurrentVersion().name() + " playhosting-mod/" + PlayHostingMod.VERSION;
+        return LocalServers.software();
     }
 
     @Override
     public Channel channel() {
-        final ServerConnectionListener listener = this.server.getConnection();
-        final List<ChannelFuture> channels = ((ServerConnectionListenerAccessor) listener).playhosting$channels();
-
-        for (final ChannelFuture future : List.copyOf(channels)) {
-            if (future.channel() instanceof ServerSocketChannel channel) return channel;
-        }
-
-        throw new IllegalStateException("the world is not open to LAN");
+        return LocalServers.channel(this.server);
     }
 
     @Override
-    public Path gameDirectory() {
+    public Path directory() {
         return Minecraft.getInstance().gameDirectory.toPath();
+    }
+
+    @Override
+    public boolean dedicated() {
+        return false;
+    }
+
+    @Override
+    public void maxPlayers(@Nullable Integer limit) {
+        LocalServers.maxPlayers(this.server, limit);
+    }
+
+    @Override
+    public CompletionStage<PlayerCount> players() {
+        return LocalServers.players(this.server);
     }
 }

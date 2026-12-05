@@ -15,8 +15,11 @@ import org.checkerframework.checker.nullness.qual.Nullable;
  * @author polar
  */
 public final class HostPanelScreen extends WindowScreen {
-    private static final int PANEL_WIDTH = 560;
-    private static final int PANEL_HEIGHT = 330;
+    private static final float MARGIN = 48F;
+    private static final float FIT_WIDTH = HostPanel.WIDTH + MARGIN;
+    private static final float FIT_HEIGHT = HostPanel.HEIGHT + MARGIN;
+    private static final float MIN_WIDTH = 560F;
+    private static final float MIN_HEIGHT = 330F;
 
     private final HostPanel panel;
     private final int preferredScale = Minecraft.getInstance().options.guiScale().get();
@@ -51,9 +54,21 @@ public final class HostPanelScreen extends WindowScreen {
      * @return the player's GUI scale, lowered until the panel fits
      */
     private int guiScale(Window window) {
-        int scale = window.calculateScale(this.preferredScale, Minecraft.getInstance().options.forceUnicodeFont().get());
-        while (scale > 1 && (window.getWidth() / scale < PANEL_WIDTH || window.getHeight() / scale < PANEL_HEIGHT)) scale--;
+        final int preferred = window.calculateScale(this.preferredScale, Minecraft.getInstance().options.forceUnicodeFont().get());
 
-        return scale;
+        final int comfortable = fitting(window, preferred, FIT_WIDTH, FIT_HEIGHT);
+        if (comfortable > 1) return comfortable;
+
+        return fitting(window, preferred, MIN_WIDTH, MIN_HEIGHT);
+    }
+
+    /**
+     * @return the largest scale up to the given one where the window has the given room, at least 1
+     */
+    private static int fitting(Window window, int scale, float width, float height) {
+        int current = scale;
+        while (current > 1 && (window.getWidth() / current < width || window.getHeight() / current < height)) current--;
+
+        return current;
     }
 }

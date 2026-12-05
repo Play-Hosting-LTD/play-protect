@@ -1,5 +1,6 @@
 package hosting.play.agent.tunnel;
 
+import hosting.play.agent.protect.TunnelInfo;
 import java.time.Duration;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
@@ -19,6 +20,12 @@ public interface TunnelEvents {
      * Called once an accepted connection to central was lost, before reconnecting
      */
     void disconnected();
+
+    /**
+     * Called whenever protect sends the current state of the tunnel
+     * @param tunnel the tunnel as protect knows it
+     */
+    void tunnel(TunnelInfo tunnel);
 
     /**
      * Called whenever central answers a ping

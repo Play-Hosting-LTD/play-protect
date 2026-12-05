@@ -55,6 +55,15 @@ public record Message(List<Segment> segments) {
             return this;
         }
 
+        /**
+         * Adds text the sender can click to open a link in their browser
+         * @param url the link to open
+         */
+        public Builder link(String text, MessageColor color, String url) {
+            this.segments.add(new Segment(text, color, false, new Segment.Click(Segment.Click.Action.OPEN, url), "Click to open in your browser"));
+            return this;
+        }
+
         public Builder newline() {
             return this.text("\n", MessageColor.TEXT);
         }

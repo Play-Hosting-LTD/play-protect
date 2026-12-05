@@ -30,6 +30,17 @@ public interface AgentStorage {
     void clearToken();
 
     /**
+     * @return whether the tunnel should be running, kept across restarts
+     */
+    boolean enabled();
+
+    /**
+     * Persists whether the tunnel should be running
+     * @param enabled whether the tunnel should be running
+     */
+    void saveEnabled(boolean enabled);
+
+    /**
      * Reloads the settings from where they are stored
      */
     default void reload() {}

@@ -74,6 +74,19 @@ public final class ProtectClient implements AutoCloseable {
     }
 
     /**
+     * Requests a link to the tunnel's dashboard page and allows for claiming the tunnel
+     * @param token the tunnel token
+     * @return the link to open in a browser
+     */
+    public CompletableFuture<ClaimLink> claim(String token) {
+        final HttpRequest.Builder request = this.request("/agent/claim", token)
+            .POST(HttpRequest.BodyPublishers.noBody());
+
+        return this.send(request, ClaimResponse.class)
+            .thenApply(response -> new ClaimLink(this.baseUrl + response.path(), response.claimed()));
+    }
+
+    /**
      * Opens the agent websocket, protect keeps the tunnel alive for as long as it stays open
      * @param token the tunnel token
      * @param listener the listener receiving the messages protect sends
@@ -160,4 +173,12 @@ public final class ProtectClient implements AutoCloseable {
      * @author santio
      */
     private record TunnelResponse(TunnelInfo tunnel) {}
+
+    /**
+     * The response of {@code POST /agent/claim}
+     * @param claimed whether the tunnel already belongs to an account
+     * @param path the dashboard path to open, relative to the base api url
+     * @author santio
+     */
+    private record ClaimResponse(boolean claimed, String path) {}
 }

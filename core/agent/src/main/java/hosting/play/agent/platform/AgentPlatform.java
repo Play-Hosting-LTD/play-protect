@@ -1,5 +1,7 @@
 package hosting.play.agent.platform;
 
+import java.util.concurrent.CompletionStage;
+import org.checkerframework.checker.nullness.qual.Nullable;
 import org.slf4j.Logger;
 
 /**
@@ -32,4 +34,15 @@ public interface AgentPlatform {
      * @return whether a stored token protect no longer accepts is replaced with a new tunnel on start, instead of stopping
      */
     boolean replacesInvalidTunnel();
+
+    /**
+     * Sets the maximum player count based on what the control server told us
+     * @param limit The player count limit, or null to go back to default behaviour
+     */
+    void maxPlayers(@Nullable Integer limit);
+
+    /**
+     * @return the players online
+     */
+    CompletionStage<PlayerCount> players();
 }

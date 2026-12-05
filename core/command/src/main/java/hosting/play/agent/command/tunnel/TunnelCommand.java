@@ -2,8 +2,10 @@ package hosting.play.agent.command.tunnel;
 
 import hosting.play.agent.command.CommandNode;
 import hosting.play.agent.command.CommandReply;
+import hosting.play.agent.protect.ProtectException;
 import hosting.play.agent.tunnel.AgentState;
 import hosting.play.agent.tunnel.TunnelAgent;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import lombok.experimental.UtilityClass;
@@ -14,10 +16,13 @@ import lombok.experimental.UtilityClass;
  */
 @UtilityClass
 public class TunnelCommand {
-    public static final String PERMISSION = "playhosting.tunnel";
-    public static final String RECONNECT_PERMISSION = "playhosting.tunnel.reconnect";
-    public static final String RESET_PERMISSION = "playhosting.tunnel.reset";
-    public static final String RELOAD_PERMISSION = "playhosting.tunnel.reload";
+    public static final String PERMISSION = "play.protect.status";
+    public static final String START_PERMISSION = "play.protect.start";
+    public static final String STOP_PERMISSION = "play.protect.stop";
+    public static final String CONSOLE_PERMISSION = "play.protect.console";
+    public static final String RECONNECT_PERMISSION = "play.protect.reconnect";
+    public static final String RESET_PERMISSION = "play.protect.reset";
+    public static final String RELOAD_PERMISSION = "play.protect.reload";
 
     private static final long SETTLE_TIMEOUT_SECONDS = 30;
 
@@ -25,6 +30,21 @@ public class TunnelCommand {
         return CommandNode.literal("tunnel")
             .permission(PERMISSION)
             .replies(() -> TunnelOutput.status(agent))
+            .then(CommandNode.literal("start")
+                .permission(START_PERMISSION)
+                .executes(reply -> {
+                    reply.send(new TunnelOutput.Starting());
+                    followUp(agent, agent.enable(), reply);
+                }))
+            .then(CommandNode.literal("stop")
+                .permission(STOP_PERMISSION)
+                .executes(reply -> agent.disable().thenRun(() -> reply.send(new TunnelOutput.Disabled()))))
+            .then(CommandNode.literal("console")
+                .permission(CONSOLE_PERMISSION)
+                .executes(reply -> agent.console().whenComplete((link, error) -> {
+                    if (error == null) reply.send(new TunnelOutput.Console(link));
+                    else reply.send(new TunnelOutput.ConsoleFailed(reason(error)));
+                })))
             .then(CommandNode.literal("reconnect")
                 .permission(RECONNECT_PERMISSION)
                 .executes(reply -> {
@@ -50,5 +70,10 @@ public class TunnelCommand {
     private static void followUp(TunnelAgent agent, CompletableFuture<AgentState> settled, CommandReply reply) {
         settled.completeOnTimeout(null, SETTLE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .thenRun(() -> reply.send(TunnelOutput.status(agent)));
+    }
+
+    private static String reason(Throwable error) {
+        final Throwable cause = ProtectException.unwrap(error);
+        return Objects.requireNonNullElse(cause.getMessage(), cause.getClass().getSimpleName());
     }
 }
