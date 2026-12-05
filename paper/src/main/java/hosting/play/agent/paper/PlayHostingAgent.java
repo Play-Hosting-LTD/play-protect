@@ -27,7 +27,7 @@ public final class PlayHostingAgent extends JavaPlugin {
         final PlayerLimit limit = new PlayerLimit();
         final FileStorage storage = new FileStorage(Path.of("").toAbsolutePath(), this.getSLF4JLogger());
 
-        final TunnelRuntime runtime = new TunnelRuntime(new PaperPlatform(this, storage, limit));
+        final TunnelRuntime runtime = new TunnelRuntime(new PaperPlatform(this, limit, storage));
         this.runtime = runtime;
 
         this.getServer().getPluginManager().registerEvents(new PlayerLimitListener(limit), this);
