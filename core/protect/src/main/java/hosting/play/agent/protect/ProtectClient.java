@@ -83,7 +83,26 @@ public final class ProtectClient implements AutoCloseable {
             .POST(HttpRequest.BodyPublishers.noBody());
 
         return this.send(request, ClaimResponse.class)
-            .thenApply(response -> new ClaimLink(this.baseUrl + response.path(), response.claimed()));
+            .thenApply(response -> new ClaimLink(this.link(response.path()), response.claimed()));
+    }
+
+    /**
+     * constructs a link from our base url
+     * @param path the path to append to the base url
+     * @return the final link
+     * @throws IllegalArgumentException if the link leaves our base url
+     */
+    private URI link(String path) {
+        final URI base = URI.create(this.baseUrl);
+        final URI link = URI.create(this.baseUrl + path);
+
+        final boolean own = base.getScheme().equalsIgnoreCase(link.getScheme())
+            && base.getHost().equalsIgnoreCase(link.getHost())
+            && base.getPort() == link.getPort()
+            && link.getRawUserInfo() == null;
+
+        if (!own) throw new IllegalArgumentException("play protect sent a link that isn't on its base url");
+        return link;
     }
 
     /**
