@@ -18,6 +18,7 @@ public enum MessageType {
     PING("ping"),
     PONG("pong"),
     OPEN("open"),
+    OPEN_FAILED("open_failed"),
     ERROR("error"),
     ;
 

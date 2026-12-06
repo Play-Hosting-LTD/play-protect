@@ -8,10 +8,13 @@ import hosting.play.agent.protocol.message.ErrorMessage;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelFutureListener;
+import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
+import io.netty.channel.ChannelPipeline;
 import io.netty.util.ReferenceCountUtil;
 import java.util.ArrayDeque;
+import java.util.List;
 import java.util.Objects;
 import java.util.Queue;
 import java.util.concurrent.ScheduledFuture;
@@ -20,30 +23,27 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 import org.slf4j.Logger;
 
 /**
- * Handles the link of a player waiting on a worker, authenticating the link with its session token before
- * switching both connections to raw piping
+ * Handles the link of a session waiting on a worker, authenticating the link with its session token before
+ * switching both connections to piping
  * @author santio
  */
 final class SessionHandler extends ChannelInboundHandlerAdapter {
-    static final String DECODER = "decoder";
-    static final String ENCODER = "encoder";
-    private static final String NO_REASON = "no reason given";
-
-    private @Nullable ScheduledFuture<?> helloTimeout;
-
     private final Queue<Object> pending = new ArrayDeque<>();
+    private @Nullable ScheduledFuture<?> helloTimeout;
 
     private final Logger logger;
     private final ChannelFuture local;
     private final String session;
     private final String token;
+    private final List<ChannelHandler> framing;
     private boolean linked;
 
-    SessionHandler(Logger logger, ChannelFuture local, String session, String token) {
+    SessionHandler(Logger logger, ChannelFuture local, SessionRequest request, List<ChannelHandler> framing) {
         this.logger = logger;
         this.local = local;
-        this.session = session;
-        this.token = token;
+        this.session = request.session();
+        this.token = request.token();
+        this.framing = framing;
     }
 
     @Override
@@ -59,7 +59,12 @@ final class SessionHandler extends ChannelInboundHandlerAdapter {
         this.local.addListener((ChannelFuture future) -> {
             if (future.isSuccess()) return;
 
-            this.logger.warn("Failed to connect a player to the local server: {}", future.cause().getMessage());
+            this.logger.warn(
+              "Failed to connect session {} to the local server: {}",
+              this.session,
+              future.cause().getMessage()
+            );
+
             ctx.close();
         });
     }
@@ -93,10 +98,18 @@ final class SessionHandler extends ChannelInboundHandlerAdapter {
         this.linked = true;
 
         ctx.channel().config().setAutoRead(false);
-        ctx.pipeline().remove(ENCODER);
-        ctx.pipeline().remove(DECODER);
+        this.unwrap(ctx.pipeline());
 
         this.local.addListener((ChannelFuture future) -> ctx.executor().execute(() -> this.bridge(ctx, future)));
+    }
+
+    private void unwrap(ChannelPipeline pipeline) {
+        for (final ChannelHandler handler : this.framing) {
+            pipeline.addBefore("handler", null, handler);
+        }
+
+        pipeline.remove("encoder");
+        pipeline.remove("decoder");
     }
 
     private void bridge(ChannelHandlerContext ctx, ChannelFuture future) {
@@ -130,7 +143,7 @@ final class SessionHandler extends ChannelInboundHandlerAdapter {
     }
 
     private void rejected(ChannelHandlerContext ctx, ErrorMessage error) {
-        final String reason = Objects.requireNonNullElse(error.reason(), NO_REASON);
+        final String reason = Objects.requireNonNullElse(error.reason(), "no reason given");
 
         this.logger.warn("play.hosting failed to link session {} ({}): {}", this.session, error.code(), reason);
         ctx.close();

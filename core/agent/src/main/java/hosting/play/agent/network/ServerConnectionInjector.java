@@ -18,6 +18,7 @@ import io.netty.util.concurrent.DefaultThreadFactory;
 import java.lang.reflect.Field;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.SocketAddress;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
@@ -108,6 +109,14 @@ public final class ServerConnectionInjector implements LocalBackend, AutoCloseab
         });
 
         return promise;
+    }
+
+    /**
+     * @param address the remote address of a connection to the server
+     * @return whether the connection is a player linked through this listener
+     */
+    public boolean tunnelled(SocketAddress address) {
+        return this.clients.containsValue(address);
     }
 
     @Override

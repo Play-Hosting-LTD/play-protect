@@ -9,6 +9,7 @@ import hosting.play.agent.protect.TunnelInfo;
 import hosting.play.agent.tunnel.central.CentralConnection;
 import hosting.play.agent.tunnel.protect.ProtectConnection;
 import hosting.play.agent.tunnel.session.SessionLinker;
+import hosting.play.agent.voice.VoiceChat;
 import io.netty.channel.EventLoop;
 import io.netty.channel.EventLoopGroup;
 import io.netty.channel.nio.NioEventLoopGroup;
@@ -253,7 +254,7 @@ public final class TunnelAgent {
 
         final ProtectSession session = new ProtectSession(this.protect, token);
         final TunnelContext context = new TunnelContext(this.logger, this.loop, session, this.events, this.platform::players);
-        final SessionLinker sessions = new SessionLinker(this.logger, this.group, this.backend);
+        final SessionLinker sessions = new SessionLinker(this.logger, this.group, this.backend, VoiceChat.instance()::server);
 
         final CentralConnection central = new CentralConnection(context, sessions);
         final ProtectConnection socket = new ProtectConnection(context);

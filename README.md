@@ -23,6 +23,10 @@ On servers (Paper, Velocity, BungeeCord, or Fabric/NeoForge dedicated servers), 
 
 All settings (`apiUrl`, the tunnel's `token`, and whether it is `enabled`) are stored in `.play/data.json` in the server's working directory.
 
+## Simple Voice Chat
+
+If [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat) (2.6.13 or newer) is installed, its voice traffic is tunnelled too. Players joining through the tunnel are automatically told to send voice to the tunnel's address, so there's no need to open the voice chat port or change `voice_host`.
+
 ## Permissions
 
 On Paper, `play.protect.*` grants every tunnel command. Each subcommand has its own permission: `play.protect.status` (required by all of them), `play.protect.start`, `play.protect.stop`, `play.protect.console`, `play.protect.reconnect`, `play.protect.reset`, and `play.protect.reload`. On modded dedicated servers, `/tunnel` requires operator level 3 (so just /op).

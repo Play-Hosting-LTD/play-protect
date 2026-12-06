@@ -9,7 +9,7 @@ pluginManagement {
 
 rootProject.name = "agent"
 
-include("core:protocol", "core:protect", "core:agent", "core:command", "core:adventure")
+include("core:protocol", "core:protect", "core:agent", "core:command", "core:adventure", "core:voicechat")
 include("paper")
 include("proxy:common", "proxy:velocity", "proxy:bungeecord")
 include("modded:core", "modded:ui", "modded:panel")

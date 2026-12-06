@@ -6,11 +6,14 @@ import hosting.play.agent.protect.JoinToken;
 import hosting.play.agent.protect.ProtectException;
 import hosting.play.agent.protocol.Dsp;
 import hosting.play.agent.protocol.ErrorCode;
+import hosting.play.agent.protocol.Message;
 import hosting.play.agent.protocol.MessageDecoder;
 import hosting.play.agent.protocol.MessageEncoder;
+import hosting.play.agent.protocol.MessageType;
 import hosting.play.agent.protocol.message.ErrorMessage;
 import hosting.play.agent.protocol.message.HelloOk;
 import hosting.play.agent.protocol.message.Open;
+import hosting.play.agent.protocol.message.OpenFailed;
 import hosting.play.agent.tunnel.Failure;
 import hosting.play.agent.tunnel.TunnelContext;
 import hosting.play.agent.tunnel.TunnelEvents;
@@ -18,6 +21,7 @@ import hosting.play.agent.tunnel.retry.Reconnector;
 import hosting.play.agent.tunnel.session.SessionLinker;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelFuture;
+import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.handler.timeout.IdleStateHandler;
@@ -196,10 +200,18 @@ public final class CentralConnection {
         this.events.failed(failure);
     }
 
-    void open(Open open) {
-        if (this.reconnector.stopped()) return;
+    void open(Channel channel, Open open) {
+        if (channel != this.channel || this.reconnector.stopped()) return;
 
-        this.sessions.open(open);
+        this.sessions.open(open, reason -> this.openFailed(channel, open, reason));
+    }
+
+    private void openFailed(Channel channel, Open open, String reason) {
+        final @Nullable String session = open.sessionId();
+        if (session == null) return;
+
+        final Message message = Message.of(MessageType.OPEN_FAILED, new OpenFailed(session, reason));
+        channel.writeAndFlush(message).addListener(ChannelFutureListener.CLOSE_ON_FAILURE);
     }
 
     void closed(Channel channel) {

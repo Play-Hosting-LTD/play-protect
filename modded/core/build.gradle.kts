@@ -1,6 +1,7 @@
 dependencies {
     api(project(":core:agent"))
     api(project(":core:command"))
+    api(project(":core:voicechat"))
 }
 
 tasks.processResources {

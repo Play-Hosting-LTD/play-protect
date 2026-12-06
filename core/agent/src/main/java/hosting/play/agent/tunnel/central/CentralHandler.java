@@ -61,7 +61,7 @@ final class CentralHandler extends SimpleChannelInboundHandler<Message> {
             case HELLO_OK -> this.welcomed(ctx, message.read(HelloOk.class));
             case PING -> this.pong(ctx, message.read(Heartbeat.class));
             case PONG -> this.ponged(ctx);
-            case OPEN -> this.connection.open(message.read(Open.class));
+            case OPEN -> this.connection.open(ctx.channel(), message.read(Open.class));
             case ERROR -> this.connection.errored(ctx.channel(), message.read(ErrorMessage.class));
             default -> {}
         }

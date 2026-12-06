@@ -4,7 +4,10 @@ import hosting.play.agent.protocol.message.Hello;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelFutureListener;
+import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
+import io.netty.handler.codec.LengthFieldBasedFrameDecoder;
+import io.netty.handler.codec.LengthFieldPrepender;
 import java.time.Duration;
 import lombok.experimental.UtilityClass;
 
@@ -21,6 +24,10 @@ public class Dsp {
     public static final Duration HELLO_TIMEOUT = Duration.ofSeconds(15);
 
     public static final String KIND_PLAYER = "player";
+    public static final String KIND_VOICE_CHAT = "voice_chat";
+
+    public static final int DATAGRAM_LENGTH_FIELD = 2;
+    public static final int MAX_DATAGRAM_LENGTH = 65535;
 
     private static final byte[] PREAMBLE = {0x00, 0x44, 0x53, 0x50, 0x01};
 
@@ -30,6 +37,21 @@ public class Dsp {
      */
     public static ByteBuf preamble() {
         return Unpooled.wrappedBuffer(PREAMBLE.clone());
+    }
+
+    /**
+     * @return a new decoder emitting one buffer per datagram
+     */
+    public static ChannelHandler datagramDecoder() {
+        final int maxFrameLength = DATAGRAM_LENGTH_FIELD + MAX_DATAGRAM_LENGTH;
+        return new LengthFieldBasedFrameDecoder(maxFrameLength, 0, DATAGRAM_LENGTH_FIELD, 0, DATAGRAM_LENGTH_FIELD);
+    }
+
+    /**
+     * @return a new encoder prefixing every buffer with its length
+     */
+    public static ChannelHandler datagramEncoder() {
+        return new LengthFieldPrepender(DATAGRAM_LENGTH_FIELD);
     }
 
     /**

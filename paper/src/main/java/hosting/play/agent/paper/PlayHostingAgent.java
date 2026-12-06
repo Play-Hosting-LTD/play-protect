@@ -4,6 +4,7 @@ import hosting.play.agent.command.brigadier.AdventureSources;
 import hosting.play.agent.command.brigadier.BrigadierCommands;
 import hosting.play.agent.command.tunnel.TunnelCommand;
 import hosting.play.agent.paper.network.PaperServerChannel;
+import hosting.play.agent.paper.voice.PaperVoicechatPlugin;
 import hosting.play.agent.platform.FileStorage;
 import hosting.play.agent.platform.PlayerLimit;
 import hosting.play.agent.tunnel.TunnelRuntime;
@@ -31,6 +32,7 @@ public final class PlayHostingAgent extends JavaPlugin {
         this.runtime = runtime;
 
         this.getServer().getPluginManager().registerEvents(new PlayerLimitListener(limit), this);
+        this.hookVoiceChat();
 
         this.getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, commands -> {
             commands.registrar().register(
@@ -55,6 +57,14 @@ public final class PlayHostingAgent extends JavaPlugin {
 
         if (this.runtime != null) this.runtime.close();
         this.runtime = null;
+    }
+
+    private void hookVoiceChat() {
+        if (!this.getServer().getPluginManager().isPluginEnabled("voicechat")) return;
+
+        if (!PaperVoicechatPlugin.register()) {
+            this.getSLF4JLogger().warn("Simple Voice Chat is installed but its API is unavailable, voice chat will not work through play.hosting");
+        }
     }
 
     private void start(TunnelRuntime runtime) {

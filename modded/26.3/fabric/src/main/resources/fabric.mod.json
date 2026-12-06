@@ -11,6 +11,11 @@
     "homepage": "https://play.hosting"
   },
   "environment": "*",
+  "entrypoints": {
+    "voicechat": [
+      "hosting.play.agent.modded.voice.ModdedVoicechatPlugin"
+    ]
+  },
   "mixins": [
     "playhosting.mixins.json"
   ],

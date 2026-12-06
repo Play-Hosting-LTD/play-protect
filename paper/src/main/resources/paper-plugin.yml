@@ -6,6 +6,12 @@ author: play.hosting
 website: https://play.hosting
 api-version: '1.21.11'
 folia-supported: true
+dependencies:
+  server:
+    voicechat:
+      load: BEFORE
+      required: false
+      join-classpath: true
 permissions:
   play.protect.*:
     description: Allows every play.hosting tunnel command
