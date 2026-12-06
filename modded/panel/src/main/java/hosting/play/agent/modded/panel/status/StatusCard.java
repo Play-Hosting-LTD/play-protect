@@ -6,6 +6,7 @@ import hosting.play.agent.modded.panel.TimeFormat;
 import hosting.play.agent.protect.ClaimLink;
 import hosting.play.agent.modded.tunnel.TunnelPhase;
 import hosting.play.agent.modded.tunnel.TunnelStatus;
+import hosting.play.agent.modded.ui.Browser;
 import hosting.play.agent.modded.ui.Layout;
 import hosting.play.agent.modded.ui.Presence;
 import hosting.play.agent.modded.ui.Translations;
@@ -17,7 +18,6 @@ import hosting.play.agent.modded.ui.widget.Badge;
 import hosting.play.agent.modded.ui.widget.Button;
 import hosting.play.agent.modded.ui.widget.Card;
 import hosting.play.agent.modded.ui.widget.Text;
-import java.net.URI;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -177,7 +177,7 @@ public final class StatusCard extends Card {
      * Opens the link in the browser, copying it instead when no browser could be opened just in case
      */
     private void open(ClaimLink link) {
-        final boolean opened = UDesktop.browse(URI.create(link.url()));
+        final boolean opened = Browser.open(link.url());
         if (!opened) UDesktop.setClipboardString(link.url());
 
         this.consoleState = opened ? ConsoleState.OPENED : ConsoleState.COPIED;
