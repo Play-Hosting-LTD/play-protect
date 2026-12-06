@@ -1,5 +1,6 @@
 package hosting.play.agent.modded.client.host;
 
+import com.mojang.authlib.GameProfile;
 import hosting.play.agent.modded.client.tunnel.LanTunnel;
 import hosting.play.agent.modded.host.HostSetting;
 import hosting.play.agent.modded.host.HostedPlayer;
@@ -100,6 +101,7 @@ public final class IntegratedWorldHost implements WorldHost {
     public void setting(HostSetting setting, boolean enabled) {
         this.update(() -> {
             switch (setting) {
+                case OPERATOR -> this.hostOperator(enabled);
                 case WHITELIST -> this.whitelistEnabled(enabled);
                 case PVP -> this.server.getGameRules().set(GameRules.PVP, enabled, this.server);
                 case ALLOW_FLIGHT -> ((FlightControl) this.server).playhosting$flightAllowed(enabled);
@@ -170,6 +172,27 @@ public final class IntegratedWorldHost implements WorldHost {
         this.server.setUsingWhitelist(enabled);
     }
 
+    private void hostOperator(boolean operator) {
+        final @Nullable NameAndId host = this.host();
+        if (host == null || this.cheatsEnabled()) return;
+
+        if (operator) this.players().op(host, Optional.of(LevelBasedPermissionSet.OWNER), Optional.empty());
+        else this.players().deop(host);
+    }
+
+    private boolean isHostOperator() {
+        final @Nullable NameAndId host = this.host();
+
+        return host != null && this.players().isOp(host);
+    }
+
+    private @Nullable NameAndId host() {
+        final @Nullable GameProfile profile = this.server.getSingleplayerProfile();
+        if (profile == null) return null;
+
+        return new NameAndId(profile);
+    }
+
     private <V extends StoredUserEntry<NameAndId>> void remove(StoredUserList<NameAndId, V> list, UUID player) {
         list.getEntries().stream()
             .map(StoredUserEntry::getUser)
@@ -213,6 +236,7 @@ public final class IntegratedWorldHost implements WorldHost {
             this.tps(),
             this.server.getMaxPlayers(),
             this.enabledSettings(),
+            this.lockedSettings(),
             players,
             this.listed(this.players().getWhiteList()),
             this.listed(this.players().getBans())
@@ -239,12 +263,23 @@ public final class IntegratedWorldHost implements WorldHost {
     private Set<HostSetting> enabledSettings() {
         final Set<HostSetting> enabled = EnumSet.noneOf(HostSetting.class);
 
+        if (this.isHostOperator()) enabled.add(HostSetting.OPERATOR);
         if (this.server.isUsingWhitelist()) enabled.add(HostSetting.WHITELIST);
         if (this.server.getGameRules().get(GameRules.PVP)) enabled.add(HostSetting.PVP);
         if (((FlightControl) this.server).playhosting$flightAllowed()) enabled.add(HostSetting.ALLOW_FLIGHT);
         if (this.server.getGuestCommandAccess()) enabled.add(HostSetting.GUEST_COMMANDS);
 
         return Set.copyOf(enabled);
+    }
+
+    private Set<HostSetting> lockedSettings() {
+        if (this.cheatsEnabled()) return Set.of(HostSetting.OPERATOR);
+
+        return Set.of();
+    }
+
+    private boolean cheatsEnabled() {
+        return this.server.getWorldData().isAllowCommands();
     }
 
     private List<ListedPlayer> listed(StoredUserList<NameAndId, ? extends StoredUserEntry<NameAndId>> list) {

@@ -19,11 +19,12 @@ public record WorldSnapshot(
     double tps,
     int maxPlayers,
     Set<HostSetting> enabled,
+    Set<HostSetting> locked,
     List<HostedPlayer> players,
     List<ListedPlayer> whitelist,
     List<ListedPlayer> bans
 ) {
-    public static final WorldSnapshot EMPTY = new WorldSnapshot("", 0, 0, Set.of(), List.of(), List.of(), List.of());
+    public static final WorldSnapshot EMPTY = new WorldSnapshot("", 0, 0, Set.of(), Set.of(), List.of(), List.of(), List.of());
 
     /**
      * @param setting the setting to check
@@ -31,6 +32,10 @@ public record WorldSnapshot(
      */
     public boolean enabled(HostSetting setting) {
         return this.enabled.contains(setting);
+    }
+
+    public boolean locked(HostSetting setting) {
+        return this.locked.contains(setting);
     }
 
     /**

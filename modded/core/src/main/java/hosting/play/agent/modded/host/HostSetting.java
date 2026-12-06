@@ -12,6 +12,7 @@ import lombok.experimental.Accessors;
 @Accessors(fluent = true)
 @RequiredArgsConstructor
 public enum HostSetting {
+    OPERATOR("playhosting.panel.setting.operator"),
     WHITELIST("playhosting.panel.setting.whitelist"),
     PVP("playhosting.panel.setting.pvp"),
     ALLOW_FLIGHT("playhosting.panel.setting.allow_flight"),
