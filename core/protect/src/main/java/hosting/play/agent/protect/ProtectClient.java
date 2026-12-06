@@ -92,7 +92,7 @@ public final class ProtectClient implements AutoCloseable {
      * @return the final link
      * @throws IllegalArgumentException if the link leaves our base url
      */
-    private String link(String path) {
+    private URI link(String path) {
         final URI base = URI.create(this.baseUrl);
         final URI link = URI.create(this.baseUrl + path);
 
@@ -102,7 +102,7 @@ public final class ProtectClient implements AutoCloseable {
             && link.getRawUserInfo() == null;
 
         if (!own) throw new IllegalArgumentException("play protect sent a link that isn't on its base url");
-        return link.toASCIIString();
+        return link;
     }
 
     /**

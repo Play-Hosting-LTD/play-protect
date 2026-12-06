@@ -178,7 +178,7 @@ public final class StatusCard extends Card {
      */
     private void open(ClaimLink link) {
         final boolean opened = Browser.open(link.url());
-        if (!opened) UDesktop.setClipboardString(link.url());
+        if (!opened) UDesktop.setClipboardString(link.url().toASCIIString());
 
         this.consoleState = opened ? ConsoleState.OPENED : ConsoleState.COPIED;
         this.consoleResetAt = System.currentTimeMillis() + CONSOLE_FEEDBACK.toMillis();

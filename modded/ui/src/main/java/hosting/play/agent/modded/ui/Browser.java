@@ -3,7 +3,6 @@ package hosting.play.agent.modded.ui;
 import gg.essential.universal.UDesktop;
 import java.io.IOException;
 import java.net.URI;
-import java.net.URISyntaxException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -23,17 +22,10 @@ public class Browser {
 
     /**
      * opens a url in the player's browser
-     * @param url the link to open
-     * @return whether the url is a web link and we could open the player's browser
+     * @param uri the link to open
+     * @return whether the uri is a web link and we could open the player's browser
      */
-    public boolean open(String url) {
-        final URI uri;
-        try {
-            uri = new URI(url);
-        } catch (URISyntaxException ignored) {
-            return false;
-        }
-
+    public boolean open(URI uri) {
         if (!web(uri)) return false;
 
         try {
