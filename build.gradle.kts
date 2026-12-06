@@ -14,7 +14,7 @@ subprojects {
     apply(plugin = "io.freefair.lombok")
 
     group = "hosting.play"
-    version = findProperty("release_version") ?: "1.0.0"
+    version = findProperty("release_version") ?: "1.4.0"
 
     repositories {
         mavenCentral()
