@@ -5,12 +5,13 @@ license = "All Rights Reserved"
 [[mods]]
 modId = "playhosting"
 version = "${version}"
-displayName = "play.hosting"
+displayName = "Play Protect"
 authors = "play.hosting"
 description = '''
 Play Hosting - Third party server tunnel
 '''
-displayURL = "https://play.hosting"
+displayURL = "https://tunnel.play.hosting"
+logoFile = "assets/playhosting/icon.png"
 
 [[dependencies.playhosting]]
 modId = "minecraft"
