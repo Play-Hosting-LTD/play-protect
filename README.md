@@ -39,7 +39,7 @@ It supports singleplayer worlds, self-hosted servers, proxies, and third-party h
 
 Play Protect leverages the same DDoS Protection used by large servers such as Hoplite, Wynncraft, DonutSMP, Manacube, Lifesteal, Origin Realms, and Mineplex.
 
-40+ Points of Presence across 21 locations in 6 continents, with up to 400TBPS of bandwidth capacity.
+40+ Points of Presence across 21 locations in 6 continents, with up to 400Tbps of bandwidth capacity.
 
 # What is a DDoS Attack?
 
