@@ -59,10 +59,6 @@ public abstract class IntegratedServerMixin implements FlightControl {
         if (limit != null) cir.setReturnValue(limit);
     }
 
-    public boolean allowFlight() {
-        return this.playhosting$flightAllowed;
-    }
-
     @Override
     public boolean playhosting$flightAllowed() {
         return this.playhosting$flightAllowed;

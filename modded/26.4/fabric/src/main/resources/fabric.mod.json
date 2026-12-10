@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "playhosting",
+  "version": "${version}",
+  "name": "Play Protect",
+  "description": "Play Hosting - Third party server tunnel",
+  "authors": ["play.hosting"],
+  "icon": "assets/playhosting/icon.png",
+  "contact": {
+    "homepage": "https://play.hosting"
+  },
+  "environment": "*",
+  "entrypoints": {
+    "voicechat": ["hosting.play.agent.modded.voice.ModdedVoicechatPlugin"]
+  },
+  "mixins": ["playhosting.mixins.json"],
+  "depends": {
+    "minecraft": [${fabric_minecraft_versions}],
+    "fabricloader": ">=0.19.5",
+    "fabric-resource-loader-v1": "*"
+  }
+}

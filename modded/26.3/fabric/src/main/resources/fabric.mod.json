@@ -15,7 +15,7 @@
   },
   "mixins": ["playhosting.mixins.json"],
   "depends": {
-    "minecraft": "~${minecraft_version}",
+    "minecraft": [${fabric_minecraft_versions}],
     "fabricloader": ">=0.19.5",
     "fabric-resource-loader-v1": "*"
   }

@@ -16,7 +16,7 @@ logoFile = "assets/playhosting/icon.png"
 [[dependencies.playhosting]]
 modId = "minecraft"
 type = "required"
-versionRange = "[${minecraft_version},)"
+versionRange = "${neoforge_minecraft_versions}"
 ordering = "NONE"
 side = "BOTH"
 

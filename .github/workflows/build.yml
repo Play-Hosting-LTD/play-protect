@@ -41,8 +41,7 @@ jobs:
           path: |
             paper/build/libs/*.jar
             proxy/*/build/libs/playhosting-*.jar
-            modded/26.3/fabric/build/libs/playhosting-*.jar
-            modded/26.3/neoforge/build/libs/playhosting-*.jar
+            modded/*/*/build/libs/playhosting-*.jar
 
       - name: Create GitHub release
         if: steps.release.outputs.version
@@ -52,7 +51,7 @@ jobs:
         run: |
           if [ -s notes.md ]; then notes=(--notes-file notes.md); else notes=(--generate-notes); fi
           gh release create "v$VERSION" --title "$VERSION" --target "$GITHUB_SHA" "${notes[@]}" \
-            paper/build/libs/*.jar proxy/*/build/libs/playhosting-*.jar modded/26.3/fabric/build/libs/playhosting-*.jar modded/26.3/neoforge/build/libs/playhosting-*.jar
+            paper/build/libs/*.jar proxy/*/build/libs/playhosting-*.jar modded/*/*/build/libs/playhosting-*.jar
           gh release view "v$VERSION" --json body -q .body > notes.md
 
       - name: Publish to Modrinth

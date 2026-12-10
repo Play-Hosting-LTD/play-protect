@@ -6,3 +6,4 @@ bin/
 run/
 .kotlin/
 .DS_Store
+.architectury-transformer/

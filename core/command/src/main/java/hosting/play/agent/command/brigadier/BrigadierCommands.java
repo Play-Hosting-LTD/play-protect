@@ -18,7 +18,7 @@ public class BrigadierCommands {
         final LiteralArgumentBuilder<S> literal = LiteralArgumentBuilder.literal(node.name());
 
         final @Nullable String permission = node.permission();
-        if (permission != null) literal.requires(source -> sources.hasPermission(source, permission));
+        if (permission != null) literal.requires(sources.requirement(permission));
 
         final @Nullable CommandHandler handler = node.handler();
         if (handler != null) literal.executes(context -> {
