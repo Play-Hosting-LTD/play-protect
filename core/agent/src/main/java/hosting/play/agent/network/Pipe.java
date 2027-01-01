@@ -40,8 +40,8 @@ public final class Pipe extends ChannelInboundHandlerAdapter {
         this.peer.write(msg).addListener(ChannelFutureListener.CLOSE_ON_FAILURE);
 
         if (!this.peer.isWritable()) {
-            this.peer.flush();
             ctx.channel().config().setAutoRead(false);
+            this.peer.flush();
         }
     }
 
@@ -52,7 +52,9 @@ public final class Pipe extends ChannelInboundHandlerAdapter {
 
     @Override
     public void channelWritabilityChanged(ChannelHandlerContext ctx) {
-        this.peer.config().setAutoRead(ctx.channel().isWritable());
+        final Channel channel = ctx.channel();
+        this.peer.eventLoop().execute(() -> this.peer.config().setAutoRead(channel.isWritable()));
+
         ctx.fireChannelWritabilityChanged();
     }
 
